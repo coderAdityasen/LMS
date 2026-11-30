@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Plus, Sparkles } from "lucide-react";
+import { Reveal } from "@/components/ui/reveal";
 
 interface FAQItem {
   q: string;
@@ -43,81 +44,75 @@ export function FaqSection() {
   };
 
   return (
-    <section id="faq" className="py-16 md:py-24 bg-slate-50 border-t border-slate-200/70 scroll-mt-12">
+    <section id="faq" className="scroll-mt-12 border-t border-line bg-canvas py-16 md:py-24">
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-        
-        {/* Section Heading */}
-        <div className="text-center space-y-3 mb-12">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-purple-100/80 px-3.5 py-1 text-xs font-bold text-brand">
+        <Reveal direction="up" className="mb-12 space-y-3 text-center">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3.5 py-1 text-xs font-bold text-brand-text">
             <Sparkles className="h-3.5 w-3.5" />
             <span>Got Questions?</span>
           </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 tracking-tight">
-            Frequently Asked <span className="text-brand">Questions</span>
+          <h2 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl lg:text-5xl">
+            Frequently Asked <span className="text-brand-text">Questions</span>
           </h2>
-          <p className="text-slate-500 text-sm sm:text-base max-w-xl mx-auto">
+          <p className="mx-auto max-w-xl text-sm text-muted sm:text-base">
             Everything you need to know about our certification curriculum, mentorship, and learning formats.
           </p>
-        </div>
+        </Reveal>
 
-        {/* Animated FAQs Accordion List */}
         <div className="space-y-4">
-          {FAQS.map((faq) => {
+          {FAQS.map((faq, index) => {
             const isOpen = openItem === faq.q;
 
             return (
-              <div
-                key={faq.q}
-                className={`overflow-hidden rounded-2xl border bg-white transition-all duration-300 ${
-                  isOpen
-                    ? "border-purple-300 shadow-lg shadow-purple-500/5 ring-1 ring-purple-100"
-                    : "border-slate-200/90 shadow-xs hover:border-purple-200 hover:shadow-md"
-                }`}
-              >
-                {/* Accordion Header / Button */}
-                <button
-                  type="button"
-                  onClick={() => toggle(faq.q)}
-                  aria-expanded={isOpen}
-                  className="flex w-full items-center justify-between p-5 sm:p-6 text-left font-bold text-slate-900 transition-colors duration-200 group"
-                >
-                  <span
-                    className={`text-sm sm:text-base transition-colors duration-200 pr-4 ${
-                      isOpen ? "text-brand" : "text-slate-900 group-hover:text-brand"
-                    }`}
-                  >
-                    {faq.q}
-                  </span>
-
-                  {/* Animated rotating indicator: turns 45deg on open */}
-                  <span
-                    className={`ml-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-all duration-300 ease-out ${
-                      isOpen
-                        ? "bg-brand text-white rotate-45 shadow-sm shadow-purple-600/20"
-                        : "bg-purple-50 text-brand group-hover:bg-purple-100"
-                    }`}
-                  >
-                    <Plus className="h-4 w-4 stroke-[2.5]" />
-                  </span>
-                </button>
-
-                {/* Animated Body: CSS Grid 0fr to 1fr transition for 60fps height expansion & collapse */}
+              <Reveal key={faq.q} direction="up" delay={index * 45}>
                 <div
-                  className={`grid transition-all duration-300 ease-in-out ${
-                    isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                  className={`overflow-hidden rounded-2xl border bg-elevated transition-all duration-300 ${
+                    isOpen
+                      ? "border-brand/50 shadow-lg shadow-brand/5 ring-1 ring-brand/20"
+                      : "border-line shadow-xs hover:border-brand/30 hover:shadow-md"
                   }`}
                 >
-                  <div className="overflow-hidden">
-                    <div className="px-5 pb-6 sm:px-6 sm:pb-6 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100/80 pt-3">
-                      {faq.a}
+                  <button
+                    type="button"
+                    onClick={() => toggle(faq.q)}
+                    aria-expanded={isOpen}
+                    className="group flex w-full items-center justify-between p-5 text-left font-bold text-ink transition-colors duration-200 sm:p-6"
+                  >
+                    <span
+                      className={`pr-4 text-sm transition-colors duration-200 sm:text-base ${
+                        isOpen ? "text-brand-text" : "text-ink group-hover:text-brand-text"
+                      }`}
+                    >
+                      {faq.q}
+                    </span>
+
+                    <span
+                      className={`ml-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-all duration-300 ease-out ${
+                        isOpen
+                          ? "rotate-45 bg-brand text-white shadow-sm shadow-brand/25"
+                          : "bg-brand-soft text-brand-text group-hover:bg-brand group-hover:text-white"
+                      }`}
+                    >
+                      <Plus className="h-4 w-4 stroke-[2.5]" />
+                    </span>
+                  </button>
+
+                  <div
+                    className={`grid transition-all duration-300 ease-in-out ${
+                      isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <div className="border-t border-line px-5 pb-6 pt-3 text-xs leading-relaxed text-muted sm:px-6 sm:pb-6 sm:text-sm">
+                        {faq.a}
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              </Reveal>
             );
           })}
         </div>
-
       </div>
     </section>
   );

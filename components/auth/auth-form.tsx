@@ -35,15 +35,15 @@ export function AuthForm({ mode, nextPath }: { mode: "login" | "register"; nextP
           />
           <button
             type="button"
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-brand"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-brand-text"
             onClick={() => setShow((value) => !value)}
           >
             {show ? "Hide" : "Show"}
           </button>
         </div>
       </Field>
-      {state.error ? <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{state.error}</p> : null}
-      {state.message ? <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{state.message}</p> : null}
+      {state.error ? <p className="rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-sm text-red-800 dark:text-red-300">{state.error}</p> : null}
+      {state.message ? <p className="rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-sm text-emerald-800 dark:text-emerald-300">{state.message}</p> : null}
 
       <button
         type="submit"
@@ -66,14 +66,14 @@ export function AuthForm({ mode, nextPath }: { mode: "login" | "register"; nextP
         {mode === "login" ? (
           <>
             New to Eminence Career Solution?{" "}
-            <Link href={`/register?next=${encodeURIComponent(nextPath)}`} className="font-bold text-brand">
+            <Link href={`/register?next=${encodeURIComponent(nextPath)}`} className="font-bold text-brand-text">
               Join for free
             </Link>
           </>
         ) : (
           <>
             Already enrolled?{" "}
-            <Link href={`/login?next=${encodeURIComponent(nextPath)}`} className="font-bold text-brand">
+            <Link href={`/login?next=${encodeURIComponent(nextPath)}`} className="font-bold text-brand-text">
               Log in
             </Link>
           </>

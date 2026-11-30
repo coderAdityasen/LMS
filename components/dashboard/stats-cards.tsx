@@ -11,7 +11,7 @@ export function StatsCards({ stats }: { stats: AdminStats }) {
       badge: "Completed",
       badgeTone: "emerald",
       icon: DollarSign,
-      iconColor: "text-emerald-600 bg-emerald-50 border-emerald-100",
+      iconColor: "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-100 dark:border-emerald-900/50",
     },
     {
       label: "Total Students",
@@ -20,7 +20,7 @@ export function StatsCards({ stats }: { stats: AdminStats }) {
       badge: `${stats.enrollments} enrolled`,
       badgeTone: "indigo",
       icon: GraduationCap,
-      iconColor: "text-indigo-600 bg-indigo-50 border-indigo-100",
+      iconColor: "text-brand-text bg-brand-soft border-brand/20",
     },
     {
       label: "Active Courses",
@@ -29,7 +29,7 @@ export function StatsCards({ stats }: { stats: AdminStats }) {
       badge: "Published",
       badgeTone: "sky",
       icon: BookOpen,
-      iconColor: "text-sky-600 bg-sky-50 border-sky-100",
+      iconColor: "text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/50 border-sky-100 dark:border-sky-900/50",
     },
     {
       label: "Total Subscriptions",
@@ -38,7 +38,7 @@ export function StatsCards({ stats }: { stats: AdminStats }) {
       badge: "Lifetime",
       badgeTone: "amber",
       icon: CheckCircle2,
-      iconColor: "text-amber-600 bg-amber-50 border-amber-100",
+      iconColor: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 border-amber-100 dark:border-amber-900/50",
     },
   ];
 
@@ -49,10 +49,10 @@ export function StatsCards({ stats }: { stats: AdminStats }) {
         return (
           <article
             key={card.label}
-            className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all hover:shadow-md hover:border-slate-300"
+            className="group relative overflow-hidden rounded-2xl border border-line bg-elevated p-5 shadow-xs transition-all hover:shadow-md hover:border-brand/40"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <span className="text-xs font-bold uppercase tracking-wider text-muted">
                 {card.label}
               </span>
               <div
@@ -63,22 +63,22 @@ export function StatsCards({ stats }: { stats: AdminStats }) {
             </div>
 
             <div className="mt-4 flex items-baseline gap-2">
-              <span className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+              <span className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
                 {card.value}
               </span>
             </div>
 
-            <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
-              <span className="text-slate-500">{card.subtext}</span>
+            <div className="mt-3 flex items-center justify-between border-t border-line pt-3 text-xs">
+              <span className="text-muted">{card.subtext}</span>
               <span
                 className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
                   card.badgeTone === "emerald"
-                    ? "bg-emerald-50 text-emerald-700"
+                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
                     : card.badgeTone === "indigo"
-                    ? "bg-indigo-50 text-indigo-700"
+                    ? "bg-brand-soft text-brand-text"
                     : card.badgeTone === "sky"
-                    ? "bg-sky-50 text-sky-700"
-                    : "bg-amber-50 text-amber-700"
+                    ? "bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300"
+                    : "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
                 }`}
               >
                 <TrendingUp className="h-3 w-3" />

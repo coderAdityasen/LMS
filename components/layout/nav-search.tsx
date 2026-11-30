@@ -40,7 +40,7 @@ export function NavSearch() {
   return (
     <form onSubmit={handleSubmit} className="w-full max-w-lg">
       <div className="relative flex items-center">
-        <span className="pointer-events-none absolute left-4 text-slate-400">
+        <span className="pointer-events-none absolute left-4 text-muted">
           <Search className="h-4 w-4" />
         </span>
         <input
@@ -49,13 +49,13 @@ export function NavSearch() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="What do you want to learn? (e.g. AWS, Azure, CISSP, Agile)"
-          className="h-10 sm:h-11 w-full rounded-full border border-slate-200 bg-slate-50/80 pl-11 pr-20 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10 shadow-xs"
+          className="h-10 sm:h-11 w-full rounded-full border border-line bg-canvas pl-11 pr-20 text-xs sm:text-sm text-ink placeholder:text-muted outline-none transition focus:border-brand focus:bg-elevated focus:ring-4 focus:ring-brand/15 shadow-xs"
         />
         {query && (
           <button
             type="button"
             onClick={handleClear}
-            className="absolute right-10 flex h-6 w-6 items-center justify-center rounded-full text-slate-400 hover:text-slate-600 transition"
+            className="absolute right-10 flex h-6 w-6 items-center justify-center rounded-full text-muted hover:text-ink transition"
             title="Clear search"
             aria-label="Clear search"
           >

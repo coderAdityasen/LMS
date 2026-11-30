@@ -23,19 +23,19 @@ export function CourseDetail({
 
   return (
     <article>
-      <section className="border-b border-line bg-[#f5f8fc]">
+      <section className="border-b border-line bg-canvas">
         <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_340px] lg:py-10">
           <div>
             <p className="text-sm text-muted">
-              <Link href="/courses" className="font-semibold text-brand">Catalog</Link>
+              <Link href="/courses" className="font-semibold text-brand-text">Catalog</Link>
               <span> / {course.metadata.category}</span>
             </p>
-            <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{course.title}</h1>
+            <h1 className="mt-3 text-3xl font-bold tracking-tight text-ink sm:text-4xl">{course.title}</h1>
             <p className="mt-3 max-w-3xl text-lg leading-7 text-ink/80">{course.metadata.subtitle}</p>
             <div className="mt-4">
               <Rating value={course.metadata.rating} count={course.metadata.review_count} />
             </div>
-            <p className="mt-3 text-sm">
+            <p className="mt-3 text-sm text-ink">
               {formatCount(course.learner_count)} learners · Offered by <strong>{course.metadata.partner}</strong>
             </p>
             <p className="mt-1 text-sm text-muted">
@@ -43,38 +43,38 @@ export function CourseDetail({
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               {course.metadata.skills.map((skill) => (
-                <span key={skill} className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-ink ring-1 ring-line">
+                <span key={skill} className="rounded-full bg-elevated px-3 py-1 text-xs font-semibold text-ink ring-1 ring-line">
                   {skill}
                 </span>
               ))}
             </div>
           </div>
-          <aside className="h-fit rounded-lg border border-line bg-white p-4 shadow-[0_12px_32px_rgba(15,23,42,0.06)] lg:sticky lg:top-24">
-            <div className="aspect-[16/9] overflow-hidden rounded-md bg-canvas">
+          <aside className="h-fit rounded-2xl border border-line bg-elevated p-4 shadow-lg lg:sticky lg:top-24">
+            <div className="aspect-[16/9] overflow-hidden rounded-xl bg-canvas">
               <Cover src={course.thumbnail_url} alt="" category={course.metadata.category} />
             </div>
-            <p className="mt-4 text-3xl font-bold">{formatPrice(course.price)}</p>
+            <p className="mt-4 text-3xl font-bold text-ink">{formatPrice(course.price)}</p>
             <p className="text-sm text-muted">{course.price <= 0 ? "Free enrollment" : "One-time enrollment"}</p>
             <div className="mt-4">
               <PurchaseButton courseId={course.id} price={course.price} purchased={purchased} loggedIn={Boolean(user)} />
             </div>
             <ul className="mt-4 grid gap-2 text-sm text-ink/80">
-              <li className="flex items-center gap-2"><Library className="h-4 w-4 text-brand" /> {modules.length} modules</li>
-              <li className="flex items-center gap-2"><FileText className="h-4 w-4 text-brand" /> {lessons.length} PDF readings</li>
-              <li className="flex items-center gap-2"><Clock className="h-4 w-4 text-brand" /> {course.metadata.duration_label}, self-paced</li>
-              <li className="flex items-center gap-2"><Globe className="h-4 w-4 text-brand" /> {course.metadata.language}</li>
+              <li className="flex items-center gap-2"><Library className="h-4 w-4 text-brand-text" /> {modules.length} modules</li>
+              <li className="flex items-center gap-2"><FileText className="h-4 w-4 text-brand-text" /> {lessons.length} PDF readings</li>
+              <li className="flex items-center gap-2"><Clock className="h-4 w-4 text-brand-text" /> {course.metadata.duration_label}, self-paced</li>
+              <li className="flex items-center gap-2"><Globe className="h-4 w-4 text-brand-text" /> {course.metadata.language}</li>
             </ul>
           </aside>
         </div>
       </section>
       <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[1fr_340px]">
         <div className="grid gap-10">
-          <section className="rounded-lg border border-line p-5">
-            <h2 className="text-xl font-bold">What you will learn</h2>
+          <section className="rounded-2xl border border-line bg-elevated p-5">
+            <h2 className="text-xl font-bold text-ink">What you will learn</h2>
             <ul className="mt-4 grid gap-3 sm:grid-cols-2">
               {points.map((point) => (
-                <li key={point} className="flex gap-2 text-sm leading-6">
-                  <Check className="mt-1 h-4 w-4 shrink-0 text-brand" />
+                <li key={point} className="flex gap-2 text-sm leading-6 text-ink">
+                  <Check className="mt-1 h-4 w-4 shrink-0 text-brand-text" />
                   <span>{point}</span>
                 </li>
               ))}

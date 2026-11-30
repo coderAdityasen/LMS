@@ -1,4 +1,5 @@
 import { Star, ThumbsUp } from "lucide-react";
+import { Reveal } from "@/components/ui/reveal";
 
 interface TestimonialCard {
   id: string;
@@ -77,77 +78,66 @@ const TESTIMONIALS: TestimonialCard[] = [
 
 export function TestimonialsWallSection() {
   return (
-    <section className="py-16 md:py-24 bg-white border-t border-slate-200/70">
+    <section className="border-t border-line bg-surface py-16 md:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        
-        {/* Section Heading */}
-        <div className="text-center space-y-3 mb-12 sm:mb-16">
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 tracking-tight">
+        <Reveal direction="up" className="mb-12 space-y-3 text-center sm:mb-16">
+          <h2 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl lg:text-5xl">
             Testimonials
           </h2>
-          <p className="text-slate-500 text-sm sm:text-base max-w-xl mx-auto">
+          <p className="mx-auto max-w-xl text-sm text-muted sm:text-base">
             Real stories and verified Google reviews from students who learned with us.
           </p>
-        </div>
+        </Reveal>
 
-        {/* Masonry-like Grid */}
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {TESTIMONIALS.map((item) => (
-            <div
-              key={item.id}
-              className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm transition hover:border-purple-200 hover:shadow-md"
-            >
-              <div>
-                {/* Reviewer Header */}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`flex h-10 w-10 items-center justify-center rounded-full text-white font-bold text-sm ${item.color}`}
-                    >
-                      {item.initial}
+          {TESTIMONIALS.map((item, index) => (
+            <Reveal key={item.id} direction="up" delay={index * 60}>
+              <div className="flex h-full flex-col justify-between rounded-2xl border border-line bg-elevated p-6 shadow-xs transition hover:border-brand/40 hover:shadow-md">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold text-white ${item.color}`}
+                      >
+                        {item.initial}
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-bold leading-tight text-ink">
+                          {item.name}
+                        </h4>
+                        <p className="text-[11px] font-medium text-muted">{item.date}</p>
+                      </div>
                     </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-slate-900 leading-tight">
-                        {item.name}
-                      </h4>
-                      <p className="text-[11px] text-slate-400 font-medium">
-                        {item.date}
-                      </p>
-                    </div>
+
+                    {item.badge && (
+                      <span className="rounded bg-brand-soft px-2 py-0.5 text-[10px] font-bold text-brand-text">
+                        {item.badge}
+                      </span>
+                    )}
                   </div>
 
-                  {item.badge && (
-                    <span className="rounded bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-brand">
-                      {item.badge}
-                    </span>
-                  )}
+                  <div className="mt-3 flex text-star">
+                    {[...Array(item.rating)].map((_, i) => (
+                      <Star key={i} className="h-4 w-4 fill-current" />
+                    ))}
+                  </div>
+
+                  <p className="mt-3 text-sm leading-relaxed text-muted">
+                    &ldquo;{item.review}&rdquo;
+                  </p>
                 </div>
 
-                {/* Stars */}
-                <div className="mt-3 flex text-amber-400">
-                  {[...Array(item.rating)].map((_, i) => (
-                    <Star key={i} className="h-4 w-4 fill-current" />
-                  ))}
+                <div className="mt-5 flex items-center justify-between border-t border-line pt-3 text-xs text-muted">
+                  <span className="flex items-center gap-1.5">
+                    <ThumbsUp className="h-3.5 w-3.5" />
+                    <span>Helpful</span>
+                  </span>
+                  <span className="text-[11px] font-semibold">Verified Learner</span>
                 </div>
-
-                {/* Review Body */}
-                <p className="mt-3 text-sm text-slate-600 leading-relaxed">
-                  &ldquo;{item.review}&rdquo;
-                </p>
               </div>
-
-              {/* Bottom footer: Helpful thumb */}
-              <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
-                <span className="flex items-center gap-1.5 hover:text-slate-600 cursor-pointer">
-                  <ThumbsUp className="h-3.5 w-3.5" />
-                  <span>Helpful</span>
-                </span>
-                <span className="text-[11px] font-semibold text-slate-400">Verified Learner</span>
-              </div>
-            </div>
+            </Reveal>
           ))}
         </div>
-
       </div>
     </section>
   );

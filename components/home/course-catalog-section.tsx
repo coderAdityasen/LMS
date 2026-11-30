@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { CourseCard } from "@/components/courses/course-card";
+import { AmbientGlow } from "@/components/ui/patterns";
+import { Reveal } from "@/components/ui/reveal";
 import type { CourseView } from "@/lib/types";
 import { buttonClass } from "@/lib/ui";
 
@@ -12,9 +14,11 @@ export function CourseCatalogSection({ publishedCourses = [] }: CourseCatalogSec
   const featuredCourses = publishedCourses.slice(0, 3);
 
   return (
-    <section id="featured-courses" className="relative scroll-mt-12 bg-canvas py-16 md:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="space-y-3 text-center">
+    <section id="featured-courses" className="relative scroll-mt-12 overflow-hidden bg-canvas py-16 md:py-24">
+      <AmbientGlow variant="subtle" />
+
+      <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <Reveal direction="up" className="space-y-3 text-center">
           <div className="inline-flex items-center gap-2 rounded-full bg-brand-soft px-3.5 py-1 text-xs font-bold text-brand-text">
             <ShieldCheck className="h-4 w-4" />
             <span>Authorized Certification Programs</span>
@@ -25,20 +29,21 @@ export function CourseCatalogSection({ publishedCourses = [] }: CourseCatalogSec
           <p className="mx-auto max-w-2xl text-base text-muted sm:text-lg">
             Industry-standard Cloud, Cyber Security, and Project Management credentials paired with expert mentorship.
           </p>
-        </div>
+        </Reveal>
 
         <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {featuredCourses.map((course, index) => (
-            <CourseCard
-              key={course.id}
-              course={course}
-              variant="featured"
-              priority={index === 0}
-            />
+            <Reveal key={course.id} direction="up" delay={index * 90}>
+              <CourseCard
+                course={course}
+                variant="featured"
+                priority={index === 0}
+              />
+            </Reveal>
           ))}
         </div>
 
-        <div className="mt-14 space-y-3 text-center">
+        <Reveal direction="up" delay={150} className="mt-14 space-y-3 text-center">
           <Link
             href="/courses"
             className={buttonClass(
@@ -53,7 +58,7 @@ export function CourseCatalogSection({ publishedCourses = [] }: CourseCatalogSec
           <p className="text-xs text-muted sm:text-sm">
             Browse our full curriculum with search, subject filters, and syllabus details.
           </p>
-        </div>
+        </Reveal>
       </div>
     </section>
   );

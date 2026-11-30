@@ -78,17 +78,17 @@ export function NavProfileDropdown({ user }: NavProfileDropdownProps) {
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
-        className="flex items-center gap-2 rounded-full p-1 pl-1.5 pr-2.5 transition-all duration-200 hover:bg-purple-50 focus:outline-none focus:ring-2 focus:ring-brand/20"
+        className="flex items-center gap-2 rounded-full p-1 pl-1.5 pr-2.5 transition-all duration-200 hover:bg-brand-soft/60 focus:outline-none focus:ring-2 focus:ring-brand/20"
       >
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-brand text-xs font-bold text-white shadow-sm ring-2 ring-white">
+        <span className="grid h-8 w-8 place-items-center rounded-full bg-brand text-xs font-bold text-white shadow-sm ring-2 ring-surface">
           {initial}
         </span>
-        <span className="hidden lg:inline text-xs font-semibold text-slate-700 max-w-[100px] truncate">
+        <span className="hidden lg:inline text-xs font-semibold text-ink max-w-[100px] truncate">
           {displayName}
         </span>
         <ChevronDown
-          className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-300 ease-out ${
-            isOpen ? "rotate-180 text-brand" : ""
+          className={`h-3.5 w-3.5 text-muted transition-transform duration-300 ease-out ${
+            isOpen ? "rotate-180 text-brand-text" : ""
           }`}
         />
       </button>
@@ -104,12 +104,12 @@ export function NavProfileDropdown({ user }: NavProfileDropdownProps) {
         {/* Invisible Hover Bridge */}
         <div className="absolute -top-2 left-0 right-0 h-4 bg-transparent pointer-events-auto" />
 
-        <div className="rounded-2xl border border-slate-100 bg-white p-2 shadow-2xl ring-1 ring-black/5">
+        <div className="rounded-2xl border border-line bg-elevated p-2 shadow-2xl ring-1 ring-black/5 dark:ring-white/5">
           {/* User Details Header */}
-          <div className="px-3 py-2.5 border-b border-slate-100">
-            <p className="text-xs font-bold text-slate-900 truncate">{displayName}</p>
+          <div className="px-3 py-2.5 border-b border-line">
+            <p className="text-xs font-bold text-ink truncate">{displayName}</p>
             {user.email && (
-              <p className="text-[11px] text-slate-500 truncate mt-0.5">{user.email}</p>
+              <p className="text-[11px] text-muted truncate mt-0.5">{user.email}</p>
             )}
           </div>
 
@@ -118,9 +118,9 @@ export function NavProfileDropdown({ user }: NavProfileDropdownProps) {
             <Link
               href="/dashboard"
               onClick={() => setIsOpen(false)}
-              className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-purple-50 hover:text-brand transition"
+              className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold text-ink hover:bg-brand-soft/60 hover:text-brand-text transition"
             >
-              <BookOpen className="h-4 w-4 text-brand" />
+              <BookOpen className="h-4 w-4 text-brand-text" />
               <span>My Learning</span>
             </Link>
 
@@ -129,20 +129,20 @@ export function NavProfileDropdown({ user }: NavProfileDropdownProps) {
               <Link
                 href="/admin"
                 onClick={() => setIsOpen(false)}
-                className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-purple-50 hover:text-brand transition"
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold text-ink hover:bg-brand-soft/60 hover:text-brand-text transition"
               >
-                <Shield className="h-4 w-4 text-purple-600" />
+                <Shield className="h-4 w-4 text-brand-text" />
                 <span>Admin Console</span>
               </Link>
             )}
           </div>
 
           {/* Option 2: Logout Button */}
-          <div className="border-t border-slate-100 pt-1 mt-1">
+          <div className="border-t border-line pt-1 mt-1">
             <form action={signOut}>
               <button
                 type="submit"
-                className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-rose-600 hover:bg-rose-50 transition"
+                className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
               >
                 <LogOut className="h-4 w-4" />
                 <span>Log out</span>

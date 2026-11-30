@@ -74,14 +74,14 @@ export function NavExploreDropdown() {
         aria-expanded={isOpen}
         className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs sm:text-sm font-bold transition-all duration-200 ${
           isOpen
-            ? "bg-purple-100/80 text-brand shadow-xs"
-            : "text-slate-700 hover:text-brand hover:bg-purple-50/60"
+            ? "bg-brand-soft text-brand-text shadow-xs"
+            : "text-ink/80 hover:text-brand-text hover:bg-brand-soft/60"
         }`}
       >
         <span>Explore</span>
         <ChevronDown
           className={`h-4 w-4 transition-transform duration-300 ease-out ${
-            isOpen ? "rotate-180 text-brand" : "text-slate-400"
+            isOpen ? "rotate-180 text-brand-text" : "text-muted"
           }`}
         />
       </button>
@@ -97,12 +97,12 @@ export function NavExploreDropdown() {
         {/* Invisible Hover Bridge */}
         <div className="absolute -top-2 left-0 right-0 h-4 bg-transparent pointer-events-auto" />
 
-        <div className="rounded-2xl border border-slate-100 bg-white p-3 shadow-2xl ring-1 ring-black/5">
-          <div className="px-3 py-2 border-b border-slate-100 flex items-center justify-between">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+        <div className="rounded-2xl border border-line bg-elevated p-3 shadow-2xl ring-1 ring-black/5 dark:ring-white/5">
+          <div className="px-3 py-2 border-b border-line flex items-center justify-between">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted">
               Course Categories
             </span>
-            <span className="flex items-center gap-1 text-[11px] font-bold text-brand">
+            <span className="flex items-center gap-1 text-[11px] font-bold text-brand-text">
               <Sparkles className="h-3 w-3" />
               <span>Certified</span>
             </span>
@@ -116,16 +116,16 @@ export function NavExploreDropdown() {
                   key={category.name}
                   href={`/courses?category=${encodeURIComponent(category.name)}`}
                   onClick={() => setIsOpen(false)}
-                  className="group flex items-start gap-3 rounded-xl p-2.5 transition hover:bg-purple-50/70"
+                  className="group flex items-start gap-3 rounded-xl p-2.5 transition hover:bg-brand-soft/60"
                 >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-purple-100/70 text-brand group-hover:bg-brand group-hover:text-white transition">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-text group-hover:bg-brand group-hover:text-white transition">
                     <Icon className="h-4 w-4" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-slate-900 group-hover:text-brand transition leading-tight">
+                    <p className="text-sm font-bold text-ink group-hover:text-brand-text transition leading-tight">
                       {category.name}
                     </p>
-                    <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
+                    <p className="text-[11px] text-muted line-clamp-1 mt-0.5">
                       {category.blurb}
                     </p>
                   </div>
@@ -134,11 +134,11 @@ export function NavExploreDropdown() {
             })}
           </div>
 
-          <div className="mt-2 border-t border-slate-100 pt-2">
+          <div className="mt-2 border-t border-line pt-2">
             <Link
               href="/courses"
               onClick={() => setIsOpen(false)}
-              className="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-bold text-brand hover:bg-purple-50 transition"
+              className="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-bold text-brand-text hover:bg-brand-soft/60 transition"
             >
               <span>View All Courses</span>
               <ArrowRight className="h-3.5 w-3.5" />
