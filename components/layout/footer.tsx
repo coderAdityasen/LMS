@@ -4,7 +4,7 @@ import { Logo } from "@/components/layout/logo";
 
 export function Footer() {
   return (
-    <footer id="footer-part" className="bg-[#170725] text-white pt-16 pb-12 border-t border-purple-950">
+    <footer id="footer-part" className="border-t border-purple-950/60 bg-[#140622] dark:bg-[#06040b] pb-12 pt-16 text-white">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         
         {/* Main Footer Row */}

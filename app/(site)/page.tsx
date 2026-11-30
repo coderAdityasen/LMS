@@ -13,7 +13,7 @@ export default async function HomePage() {
   const publishedCourses = await listPublishedCourses();
 
   return (
-    <div className="bg-white text-slate-900 antialiased selection:bg-purple-100 selection:text-brand">
+    <div className="bg-surface text-ink antialiased selection:bg-brand-soft selection:text-brand-text">
       {/* 1. Hero Section: Level Up Your Career with Industry-Leading Professional Certifications */}
       <HeroSection />
 

@@ -1,8 +1,9 @@
 import { Logo } from "@/components/layout/logo";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <main id="content" className="grid min-h-screen lg:grid-cols-2">
+    <main id="content" className="grid min-h-screen bg-surface text-ink lg:grid-cols-2">
       <section className="hidden bg-navy px-12 py-12 text-white lg:flex lg:flex-col lg:justify-between">
         <Logo tone="light" />
         <div>
@@ -14,7 +15,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </div>
         <p className="text-sm text-white/60">Self-paced courses with structured PDF readings.</p>
       </section>
-      <section className="flex items-center justify-center px-4 py-10">
+      <section className="relative flex items-center justify-center bg-surface px-4 py-10">
+        <div className="absolute right-4 top-4 sm:right-6 sm:top-6">
+          <ThemeToggle />
+        </div>
         <div className="w-full max-w-md">
           <div className="mb-8 lg:hidden"><Logo /></div>
           {children}

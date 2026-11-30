@@ -27,9 +27,9 @@ export function Cover({
   }
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-slate-200">
+    <div className="relative h-full w-full overflow-hidden bg-canvas">
       {/* Background placeholder shimmer */}
-      <div className="absolute inset-0 animate-shimmer bg-slate-300/40" />
+      <div className="absolute inset-0 animate-shimmer bg-ink/5" />
       {/* External lesson art */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
