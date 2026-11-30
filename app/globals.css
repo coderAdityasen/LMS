@@ -1,14 +1,47 @@
 @import "tailwindcss";
 
-@theme {
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --surface-base: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-subtle: #f8fafc;
+  --surface-muted: #f1f5f9;
+  --text-ink: #0f172a;
+  --text-muted: #64748b;
+  --border-line: #e2e8f0;
+  --brand-primary: #6c2db9;
+  --brand-hover: #531c92;
+  --brand-soft: #f4ecfc;
+  --brand-soft-text: #6c2db9;
+}
+
+.dark {
+  --surface-base: #09090f;
+  --surface-elevated: #11131f;
+  --surface-subtle: #161929;
+  --surface-muted: #1e2235;
+  --text-ink: #f8fafc;
+  --text-muted: #94a3b8;
+  --border-line: #24293d;
+  --brand-primary: #7c3aed;
+  --brand-hover: #6d28d9;
+  --brand-soft: rgba(124, 58, 237, 0.16);
+  --brand-soft-text: #c4b5fd;
+}
+
+@theme inline {
   --font-sans: var(--font-source), ui-sans-serif, system-ui, sans-serif;
-  --color-brand: #6c2db9;
-  --color-brand-dark: #531c92;
-  --color-brand-soft: #f4ecfc;
-  --color-ink: #111827;
-  --color-muted: #6b7280;
-  --color-line: #e5e7eb;
-  --color-canvas: #f9fafb;
+  --color-brand: var(--brand-primary);
+  --color-brand-dark: var(--brand-hover);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-text: var(--brand-soft-text);
+  --color-surface: var(--surface-base);
+  --color-elevated: var(--surface-elevated);
+  --color-canvas: var(--surface-subtle);
+  --color-ink: var(--text-ink);
+  --color-muted: var(--text-muted);
+  --color-line: var(--border-line);
   --color-star: #f59e0b;
   --color-navy: #170725;
 }
@@ -30,10 +63,7 @@
 .animate-shimmer::after {
   content: "";
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  inset: 0;
   transform: translateX(-100%);
   background-image: linear-gradient(
     90deg,
@@ -44,13 +74,22 @@
   animation: shimmer 1.8s infinite;
 }
 
+.dark .animate-shimmer::after {
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0,
+    rgba(255, 255, 255, 0.08) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
 html {
   scroll-behavior: smooth;
 }
 
 body {
-  background: #fff;
-  color: var(--color-ink);
+  background: var(--surface-base);
+  color: var(--text-ink);
 }
 
 summary {
@@ -62,5 +101,5 @@ summary::-webkit-details-marker {
 }
 
 ::selection {
-  background: #d6e4ff;
+  background: rgba(124, 58, 237, 0.22);
 }

@@ -24,7 +24,7 @@ export function Logo({
           width={220}
           height={60}
           className={`h-8 sm:h-10 w-auto object-contain transition-all ${
-            tone === "light" ? "brightness-0 invert" : ""
+            tone === "light" ? "brightness-0 invert" : "dark:brightness-0 dark:invert"
           }`}
           priority
         />

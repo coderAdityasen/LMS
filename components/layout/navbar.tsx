@@ -8,6 +8,7 @@ import { SignOutItem } from "@/components/auth/sign-out-item";
 import { NavExploreDropdown } from "@/components/layout/nav-explore-dropdown";
 import { NavProfileDropdown } from "@/components/layout/nav-profile-dropdown";
 import { NavSearch } from "@/components/layout/nav-search";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { containerClass } from "@/lib/utils";
 
 export async function Navbar() {
@@ -15,7 +16,7 @@ export async function Navbar() {
 
   return (
     <div className="sticky top-0 z-40">
-      <header className="border-b border-slate-100 bg-white/95 backdrop-blur-md">
+      <header className="border-b border-line bg-surface/90 backdrop-blur-md transition-colors">
         <div className={`${containerClass} flex h-18 items-center justify-between gap-4`}>
           {/* Left Column: Logo */}
           <div className="flex items-center min-w-[170px] lg:min-w-[210px] flex-shrink-0">
@@ -41,16 +42,18 @@ export async function Navbar() {
 
               <Link
                 href="/about"
-                className="rounded-full px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-700 hover:text-brand hover:bg-purple-50/50 transition"
+                className="rounded-full px-3.5 py-2 text-xs sm:text-sm font-bold text-ink/80 hover:text-brand-text hover:bg-brand-soft/60 transition"
               >
                 About
               </Link>
               <Link
                 href="/contact"
-                className="rounded-full px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-700 hover:text-brand hover:bg-purple-50/50 transition"
+                className="rounded-full px-3.5 py-2 text-xs sm:text-sm font-bold text-ink/80 hover:text-brand-text hover:bg-brand-soft/60 transition"
               >
                 Contact
               </Link>
+
+              <ThemeToggle className="mx-1" />
 
               {user ? (
                 /* Profile Dropdown: Click/Hover opens dropdown with "My Learning" & "Logout" */
@@ -59,13 +62,13 @@ export async function Navbar() {
                 <div className="flex items-center gap-2 pl-1">
                   <Link
                     href="/login"
-                    className="rounded-full border border-slate-200 px-4 py-2 text-xs sm:text-sm font-bold text-slate-700 hover:text-brand hover:border-purple-300 hover:bg-purple-50/40 transition"
+                    className="rounded-full border border-line bg-elevated px-4 py-2 text-xs sm:text-sm font-bold text-ink hover:text-brand-text hover:border-brand/40 hover:bg-brand-soft/40 transition"
                   >
                     Log in
                   </Link>
                   <Link
                     href="/register"
-                    className="rounded-full bg-brand px-5 py-2 text-xs sm:text-sm font-bold text-white shadow-md shadow-purple-600/20 hover:bg-brand-dark transition"
+                    className="rounded-full bg-brand px-5 py-2 text-xs sm:text-sm font-bold text-white shadow-md shadow-brand/20 hover:bg-brand-dark transition"
                   >
                     Sign Up
                   </Link>
@@ -73,52 +76,54 @@ export async function Navbar() {
               )}
             </nav>
 
-            {/* Mobile Navigation Trigger */}
-            <details className="group relative ml-auto md:hidden">
-              <summary className="cursor-pointer rounded-full border border-slate-200 px-3.5 py-1.5 text-xs font-bold text-slate-700">
-                Menu
-              </summary>
-              <div className="invisible absolute right-0 top-full z-40 w-64 pt-2 group-open:visible">
-                <div className="rounded-2xl border border-slate-100 bg-white p-2 shadow-xl">
-                  <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="flex items-center gap-2 ml-auto md:hidden">
+              <ThemeToggle />
+              {/* Mobile Navigation Trigger */}
+              <details className="group relative">
+                <summary className="cursor-pointer rounded-full border border-line bg-elevated px-3.5 py-1.5 text-xs font-bold text-ink">
+                  Menu
+                </summary>
+                <div className="invisible absolute right-0 top-full z-40 w-64 pt-2 group-open:visible">
+                  <div className="rounded-2xl border border-line bg-elevated p-2 shadow-xl">
+                  <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">
                     Categories
                   </div>
                   {CATEGORIES.map((category) => (
                     <Link
                       key={category.name}
                       href={`/courses?category=${encodeURIComponent(category.name)}`}
-                      className="block rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-purple-50"
+                      className="block rounded-xl px-3 py-1.5 text-xs font-semibold text-ink hover:bg-brand-soft/60"
                     >
                       {category.name}
                     </Link>
                   ))}
 
-                  <div className="my-1.5 border-t border-slate-100" />
+                  <div className="my-1.5 border-t border-line" />
                   <Link
                     href="/about"
-                    className="block rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-purple-50"
+                    className="block rounded-xl px-3 py-2 text-xs font-semibold text-ink hover:bg-brand-soft/60"
                   >
                     About Us
                   </Link>
                   <Link
                     href="/contact"
-                    className="block rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-purple-50"
+                    className="block rounded-xl px-3 py-2 text-xs font-semibold text-ink hover:bg-brand-soft/60"
                   >
                     Contact Us
                   </Link>
 
-                  <div className="my-1.5 border-t border-slate-100" />
+                  <div className="my-1.5 border-t border-line" />
                   {user ? (
                     <>
                       <div className="px-3 py-1 text-xs">
-                        <span className="block font-bold text-slate-900">
+                        <span className="block font-bold text-ink">
                           {user.full_name || "Learner"}
                         </span>
-                        <span className="block truncate text-slate-500">{user.email}</span>
+                        <span className="block truncate text-muted">{user.email}</span>
                       </div>
                       <Link
                         href="/dashboard"
-                        className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-brand hover:bg-purple-50"
+                        className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-brand-text hover:bg-brand-soft/60"
                       >
                         <BookOpen className="h-3.5 w-3.5" />
                         <span>My Learning</span>
@@ -126,12 +131,12 @@ export async function Navbar() {
                       {user.role === "admin" && (
                         <Link
                           href="/admin"
-                          className="block rounded-xl px-3 py-2 text-xs font-semibold text-purple-600 hover:bg-purple-50"
+                          className="block rounded-xl px-3 py-2 text-xs font-semibold text-brand-text hover:bg-brand-soft/60"
                         >
                           Admin Console
                         </Link>
                       )}
-                      <div className="border-t border-slate-100 pt-1 mt-1">
+                      <div className="border-t border-line pt-1 mt-1">
                         <SignOutItem className="font-semibold text-xs text-rose-600" />
                       </div>
                     </>
@@ -139,13 +144,13 @@ export async function Navbar() {
                     <>
                       <Link
                         href="/login"
-                        className="block rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-purple-50"
+                        className="block rounded-xl px-3 py-2 text-xs font-semibold text-ink hover:bg-brand-soft/60"
                       >
                         Log in
                       </Link>
                       <Link
                         href="/register"
-                        className="block rounded-xl px-3 py-2 text-xs font-bold text-brand hover:bg-purple-50"
+                        className="block rounded-xl px-3 py-2 text-xs font-bold text-brand-text hover:bg-brand-soft/60"
                       >
                         Sign Up
                       </Link>
@@ -153,12 +158,13 @@ export async function Navbar() {
                   )}
                 </div>
               </div>
-            </details>
+              </details>
+            </div>
           </div>
         </div>
 
         {/* Mobile Search Form (only on screens smaller than md) */}
-        <div className="border-t border-slate-100 px-4 py-2.5 md:hidden">
+        <div className="border-t border-line px-4 py-2.5 md:hidden">
           <Suspense fallback={null}>
             <NavSearch />
           </Suspense>
