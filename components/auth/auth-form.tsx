@@ -1,9 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Field, Input } from "@/components/ui/input";
+import {
+  completeNavigationProgress,
+  startNavigationProgress,
+} from "@/components/ui/navigation-progress";
 import { signIn, signUp } from "@/lib/actions/auth";
 import { buttonClass } from "@/lib/ui";
 
@@ -11,17 +15,64 @@ export function AuthForm({ mode, nextPath }: { mode: "login" | "register"; nextP
   const action = mode === "login" ? signIn : signUp;
   const [state, formAction, pending] = useActionState(action, {});
   const [show, setShow] = useState(false);
+  // Keep controlled field values so React 19's automatic form reset does not wipe inputs on error
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const wasPending = useRef(false);
+
+  useEffect(() => {
+    if (pending && !wasPending.current) {
+      wasPending.current = true;
+      startNavigationProgress();
+    } else if (!pending && wasPending.current) {
+      wasPending.current = false;
+      completeNavigationProgress();
+    }
+  }, [pending]);
+
+  useEffect(() => {
+    return () => {
+      if (wasPending.current) {
+        wasPending.current = false;
+        completeNavigationProgress();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (state.message && !state.error) {
+      setFullName("");
+      setEmail("");
+      setPassword("");
+    }
+  }, [state]);
 
   return (
     <form action={formAction} className="grid gap-4">
       <input type="hidden" name="next" value={nextPath} />
       {mode === "register" ? (
         <Field label="Full name">
-          <Input name="full_name" autoComplete="name" required placeholder="Alex Rivera" />
+          <Input
+            name="full_name"
+            autoComplete="name"
+            required
+            placeholder="Alex Rivera"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+          />
         </Field>
       ) : null}
       <Field label="Email">
-        <Input name="email" type="email" autoComplete="email" required placeholder="you@company.com" />
+        <Input
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          placeholder="you@company.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
       </Field>
       <Field label="Password" hint={mode === "register" ? "At least 6 characters." : undefined}>
         <div className="relative">
@@ -32,6 +83,8 @@ export function AuthForm({ mode, nextPath }: { mode: "login" | "register"; nextP
             required
             minLength={6}
             className="pr-16"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
           />
           <button
             type="button"

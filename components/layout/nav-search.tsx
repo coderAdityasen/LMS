@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { Search, X } from "lucide-react";
+import { startNavigationProgress } from "@/components/ui/navigation-progress";
 
 export function NavSearch() {
   const router = useRouter();
@@ -17,12 +18,17 @@ export function NavSearch() {
     setQuery(currentQ);
   }, [currentQ]);
 
+  const currentUrl = `${pathname}${searchParams?.toString() ? `?${searchParams.toString()}` : ""}`;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = query.trim();
     if (trimmed) {
-      router.push(`/courses?q=${encodeURIComponent(trimmed)}`);
-    } else if (pathname === "/courses") {
+      const target = `/courses?${new URLSearchParams({ q: trimmed }).toString()}`;
+      if (target !== currentUrl) startNavigationProgress();
+      router.push(target);
+    } else if (pathname === "/courses" && currentUrl !== "/courses") {
+      startNavigationProgress();
       router.push("/courses");
     }
   };
@@ -33,7 +39,9 @@ export function NavSearch() {
       const nextParams = new URLSearchParams(searchParams?.toString() ?? "");
       nextParams.delete("q");
       const qs = nextParams.toString();
-      router.push(qs ? `/courses?${qs}` : "/courses");
+      const target = qs ? `/courses?${qs}` : "/courses";
+      if (target !== currentUrl) startNavigationProgress();
+      router.push(target);
     }
   };
 

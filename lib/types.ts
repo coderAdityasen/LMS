@@ -1,6 +1,10 @@
 export type Role = "user" | "admin";
 export type PaymentStatus = "pending" | "completed" | "refunded";
 export type Level = "Beginner" | "Intermediate" | "Advanced";
+export type LessonType = "pdf" | "video" | "hybrid";
+export type CompletionMode = "manual" | "assessment";
+export type LessonProgressStatus = "in_progress" | "completed";
+export type ResourceType = "notes" | "pdf" | "ebook" | "practice_sheet";
 
 export type CourseMetadata = {
   subtitle: string;
@@ -42,12 +46,26 @@ export type LessonLink = {
   summary: string | null;
   module_title: string;
   sort_order: number;
+  lesson_type?: LessonType;
+  video_url?: string | null;
+  duration_seconds?: number | null;
+  completion_mode?: CompletionMode;
+  passing_score?: number;
 };
 
 export type CoursePdf = LessonLink & {
   course_id: string;
   file_path: string;
   created_at: string;
+};
+
+export type LessonProgressRecord = {
+  lesson_id: string;
+  course_id: string;
+  status: LessonProgressStatus;
+  last_position_seconds: number;
+  completed_at: string | null;
+  updated_at: string;
 };
 
 export type Purchase = {
@@ -108,9 +126,145 @@ export type LearningItem = {
   title: string;
   thumbnail_url: string | null;
   partner: string;
+  category: string;
   lessonIds: string[];
   firstLessonId: string | null;
+  resumeLessonId: string | null;
+  completedCount: number;
+  totalLessons: number;
+  progressPercent: number;
+  lastActivityAt: string | null;
   purchased_at: string;
+};
+
+export type RecentActivityItem = {
+  lessonId: string;
+  lessonTitle: string;
+  courseId: string;
+  courseTitle: string;
+  status: LessonProgressStatus;
+  updatedAt: string;
+};
+
+export type LiveClassStatus = "scheduled" | "live" | "completed" | "cancelled";
+export type AnnouncementCategory = "announcement" | "new_content" | "deadline";
+export type NotificationType = "live_class" | "deadline" | "new_content" | "announcement" | "reminder";
+
+export type LiveClass = {
+  id: string;
+  course_id: string | null;
+  course_title: string;
+  title: string;
+  description: string | null;
+  teacher_name: string;
+  teacher_title: string | null;
+  starts_at: string;
+  duration_minutes: number;
+  zoom_meeting_number: string | null;
+  zoom_join_url: string | null;
+  zoom_passcode: string | null;
+  recording_url: string | null;
+  status: LiveClassStatus;
+  created_at: string;
+  has_reminder?: boolean;
+  reminder_count?: number;
+};
+
+export type AnnouncementItem = {
+  id: string;
+  course_id: string | null;
+  course_title: string;
+  title: string;
+  body: string;
+  category: AnnouncementCategory;
+  due_at: string | null;
+  href: string | null;
+  published_at: string;
+};
+
+export type NotificationItem = {
+  id: string;
+  user_id: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  href: string | null;
+  is_read: boolean;
+  created_at: string;
+};
+
+export type ScheduleEvent = {
+  id: string;
+  kind: "live_class" | "deadline" | "announcement";
+  title: string;
+  subtitle: string;
+  courseTitle: string;
+  startsAt: string;
+  durationMinutes: number | null;
+  href: string;
+  status?: LiveClassStatus;
+};
+
+export type UpcomingLiveClassPreview = {
+  id: string;
+  title: string;
+  courseTitle: string;
+  teacherName: string;
+  teacherTitle: string | null;
+  startsAt: string;
+  durationMinutes: number;
+  zoomMeetingNumber: string | null;
+  zoomJoinUrl: string | null;
+  zoomPasscode: string | null;
+  status: LiveClassStatus;
+  hasReminder: boolean;
+};
+
+export type ImportantUpdateItem = {
+  id: string;
+  kind: "new_content" | "enrollment" | "announcement" | "deadline" | "live_class" | "reminder";
+  title: string;
+  description: string;
+  createdAt: string;
+  href: string;
+};
+
+export type ResourceItem = {
+  id: string;
+  course_id: string | null;
+  course_title: string;
+  subject: string;
+  resource_type: ResourceType;
+  title: string;
+  description: string | null;
+  file_path: string;
+  file_name: string | null;
+  file_size_bytes: number | null;
+  is_free: boolean;
+  price: number;
+  is_published: boolean;
+  download_count: number;
+  created_at: string;
+  can_download?: boolean;
+};
+
+export type DashboardOverview = {
+  summary: {
+    enrolledCourses: number;
+    completedLessons: number;
+    totalLessons: number;
+    overallProgress: number;
+    recentActivityCount: number;
+  };
+  courses: LearningItem[];
+  resumeCourse: LearningItem | null;
+  recentActivity: RecentActivityItem[];
+  upcomingLiveClass: UpcomingLiveClassPreview | null;
+  importantUpdates: ImportantUpdateItem[];
+  unreadNotifications: number;
+  progressSynced: boolean;
+  phase2Synced: boolean;
+  resourcesSynced: boolean;
 };
 
 export type AdminStats = {

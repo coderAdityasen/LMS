@@ -1,4 +1,41 @@
-import { mapCourse, mapPdf, raiseDb } from "@/lib/data/mappers";
+import { localCourseById, localCourses, localPdfs } from "@/lib/data/local-catalog";
+import { isDbUnavailable, isMissingSchemaObject, mapCourse, mapPdf, raiseDb } from "@/lib/data/mappers";
+import {
+  createLiveClass,
+  deleteLiveClass,
+  getStudentSchedule,
+  listAllLiveClasses,
+  listStudentLiveClasses,
+  sendLiveClassReminderNotifications,
+  toggleClassReminder,
+  updateLiveClassStatus,
+} from "@/lib/data/live-classes-repo";
+import {
+  createAnnouncement,
+  deleteAnnouncement,
+  getUnreadNotificationCount,
+  listAllAnnouncements,
+  listStudentAnnouncements,
+  listStudentNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from "@/lib/data/notifications-repo";
+import {
+  getStudentDashboardOverview,
+  getUserLessonProgress,
+  hasEnrollmentOrPurchase,
+  syncEnrollmentForPurchase,
+  upsertLessonProgress,
+} from "@/lib/data/progress-repo";
+import {
+  createResource,
+  deleteResource,
+  getResourceDownloadUrl,
+  listAllResources,
+  listStudentResources,
+  storeResourceFile,
+  toggleResourcePublished,
+} from "@/lib/data/resources-repo";
 import { buildLessonPdf } from "@/lib/pdf/simple-pdf";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -42,12 +79,19 @@ async function livePurchaseCounts(): Promise<Map<string, number>> {
   return counts;
 }
 
+function localPublishedCourses(): CourseView[] {
+  return localCourses()
+    .map((course) => withLearners(course, new Map()))
+    .sort((a, b) => b.learner_count - a.learner_count);
+}
+
 export async function listPublishedCourses(): Promise<CourseView[]> {
   const [counts, supabase] = await Promise.all([livePurchaseCounts(), createClient()]);
   const { data, error } = await supabase
     .from("courses")
     .select("*")
     .eq("is_published", true);
+  if (isDbUnavailable(error)) return localPublishedCourses();
   raiseDb(error);
 
   return (data ?? [])
@@ -61,6 +105,7 @@ export async function listAllCourses(): Promise<CourseView[]> {
     .from("courses")
     .select("*")
     .order("updated_at", { ascending: false });
+  if (isDbUnavailable(error)) return localPublishedCourses();
   raiseDb(error);
 
   return (data ?? []).map((row) => withLearners(mapCourse(row as Record<string, unknown>), counts));
@@ -73,6 +118,10 @@ export async function getCourse(id: string): Promise<CourseView | null> {
     .select("*")
     .eq("id", id)
     .maybeSingle();
+  if (isDbUnavailable(error)) {
+    const course = localCourseById(id);
+    return course ? withLearners(course, new Map()) : null;
+  }
   raiseDb(error);
 
   return data ? withLearners(mapCourse(data as Record<string, unknown>), counts) : null;
@@ -86,6 +135,7 @@ export async function listCoursePdfs(courseId: string): Promise<CoursePdf[]> {
     .select("*")
     .eq("course_id", courseId)
     .order("sort_order", { ascending: true });
+  if (isDbUnavailable(error)) return localPdfs(courseId);
   raiseDb(error);
 
   return (data ?? []).map((row) => mapPdf(row as Record<string, unknown>));
@@ -102,18 +152,39 @@ export async function listSyllabus(courseId: string): Promise<LessonLink[]> {
   }));
 }
 
-export async function hasCompletedPurchase(userId: string, courseId: string): Promise<boolean> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("purchases")
-    .select("id")
-    .eq("user_id", userId)
-    .eq("course_id", courseId)
-    .eq("payment_status", "completed")
-    .maybeSingle();
-  raiseDb(error);
+export {
+  createAnnouncement,
+  createLiveClass,
+  createResource,
+  deleteAnnouncement,
+  deleteLiveClass,
+  deleteResource,
+  getResourceDownloadUrl,
+  getStudentDashboardOverview,
+  getStudentSchedule,
+  getUnreadNotificationCount,
+  getUserLessonProgress,
+  hasEnrollmentOrPurchase,
+  listAllAnnouncements,
+  listAllLiveClasses,
+  listAllResources,
+  listStudentAnnouncements,
+  listStudentLiveClasses,
+  listStudentNotifications,
+  listStudentResources,
+  markAllNotificationsRead,
+  markNotificationRead,
+  sendLiveClassReminderNotifications,
+  storeResourceFile,
+  syncEnrollmentForPurchase,
+  toggleClassReminder,
+  toggleResourcePublished,
+  updateLiveClassStatus,
+  upsertLessonProgress,
+};
 
-  return Boolean(data);
+export async function hasCompletedPurchase(userId: string, courseId: string): Promise<boolean> {
+  return hasEnrollmentOrPurchase(userId, courseId);
 }
 
 export async function createCourse(input: CourseInput, userId: string): Promise<string> {
@@ -207,11 +278,15 @@ export async function addPdf(input: {
   moduleTitle: string;
   summary: string;
   filePath: string;
+  lessonType?: "pdf" | "video" | "hybrid";
+  videoUrl?: string | null;
+  durationSeconds?: number | null;
+  completionMode?: "manual" | "assessment";
 }): Promise<string> {
   const pdfs = await listCoursePdfs(input.courseId);
   const sort = pdfs.reduce((max, pdf) => Math.max(max, pdf.sort_order), 0) + 1;
   const id = crypto.randomUUID();
-  const row = {
+  const baseRow = {
     id,
     course_id: input.courseId,
     title: input.title,
@@ -222,8 +297,27 @@ export async function addPdf(input: {
     created_at: new Date().toISOString(),
   };
 
+  const extendedRow = {
+    ...baseRow,
+    lesson_type: input.lessonType ?? "pdf",
+    video_url: input.videoUrl || null,
+    duration_seconds: input.durationSeconds ?? null,
+    completion_mode: input.completionMode ?? "manual",
+  };
+
   const supabase = await createClient();
-  const { error } = await supabase.from("course_pdfs").insert(row);
+  const { error } = await supabase.from("course_pdfs").insert(extendedRow);
+  if (
+    error &&
+    isMissingSchemaObject(error) &&
+    (input.lessonType ?? "pdf") === "pdf" &&
+    (input.completionMode ?? "manual") === "manual" &&
+    !input.videoUrl
+  ) {
+    const fallback = await supabase.from("course_pdfs").insert(baseRow);
+    raiseDb(fallback.error);
+    return id;
+  }
   raiseDb(error);
 
   return id;
@@ -287,9 +381,15 @@ export async function getLessonForViewer(courseId: string, pdfId: string, user: 
     summary: item.summary,
     module_title: item.module_title,
     sort_order: item.sort_order,
+    lesson_type: item.lesson_type,
+    video_url: item.video_url,
+    duration_seconds: item.duration_seconds,
+    completion_mode: item.completion_mode,
+    passing_score: item.passing_score,
   }));
 
-  let src = `/api/content/${pdf.id}`;
+  const isVideoOnly = pdf.lesson_type === "video" && !pdf.file_path;
+  let src = isVideoOnly ? "" : `/api/content/${pdf.id}`;
   if (pdf.file_path.startsWith("storage:")) {
     const admin = createAdminClient();
     if (!admin) throw new Error("SUPABASE_SERVICE_ROLE_KEY is required to access course PDFs.");
@@ -311,6 +411,11 @@ export async function getLessonForViewer(courseId: string, pdfId: string, user: 
       summary: pdf.summary,
       module_title: pdf.module_title,
       sort_order: pdf.sort_order,
+      lesson_type: pdf.lesson_type,
+      video_url: pdf.video_url,
+      duration_seconds: pdf.duration_seconds,
+      completion_mode: pdf.completion_mode,
+      passing_score: pdf.passing_score,
     },
     lessons,
     src,
@@ -368,47 +473,31 @@ export async function recordPayment(input: {
       })
       .eq("id", existing.id);
     raiseDb(error);
+    await syncEnrollmentForPurchase({
+      userId: input.user_id,
+      courseId: input.course_id,
+      purchaseId: String(existing.id),
+      status: input.payment_status,
+    });
     return String(existing.id);
   }
 
   const id = crypto.randomUUID();
   const { error } = await admin.from("purchases").insert({ id, ...input, purchased_at: now });
   raiseDb(error);
+  await syncEnrollmentForPurchase({
+    userId: input.user_id,
+    courseId: input.course_id,
+    purchaseId: id,
+    status: input.payment_status,
+  });
 
   return id;
 }
 
 export async function listMyLearning(userId: string): Promise<LearningItem[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("purchases")
-    .select("purchased_at, course_id, courses(*, course_pdfs(id, sort_order))")
-    .eq("user_id", userId)
-    .eq("payment_status", "completed")
-    .order("purchased_at", { ascending: false });
-  raiseDb(error);
-
-  const items: LearningItem[] = [];
-  for (const row of data ?? []) {
-    const record = row as unknown as {
-      purchased_at: string;
-      course_id: string;
-      courses: (Record<string, unknown> & { course_pdfs?: { id: string; sort_order: number }[] }) | null;
-    };
-    if (!record.courses) continue;
-    const course = mapCourse(record.courses);
-    const pdfs = (record.courses.course_pdfs ?? []).sort((a, b) => a.sort_order - b.sort_order);
-    items.push({
-      id: course.id,
-      title: course.title,
-      thumbnail_url: course.thumbnail_url,
-      partner: course.metadata.partner,
-      lessonIds: pdfs.map((p) => p.id),
-      firstLessonId: pdfs[0]?.id ?? null,
-      purchased_at: record.purchased_at,
-    });
-  }
-  return items;
+  const overview = await getStudentDashboardOverview(userId);
+  return overview.courses;
 }
 
 export async function listUsers(): Promise<(SessionUser & { created_at: string })[]> {
@@ -621,6 +710,20 @@ export async function listAllSubscriptions(): Promise<SubscriptionItem[]> {
 export async function updateSubscriptionStatus(id: string, status: PaymentStatus): Promise<void> {
   const admin = createAdminClient();
   const supabase = admin ?? (await createClient());
-  const { error } = await supabase.from("purchases").update({ payment_status: status }).eq("id", id);
+  const { data, error } = await supabase
+    .from("purchases")
+    .update({ payment_status: status })
+    .eq("id", id)
+    .select("id, user_id, course_id")
+    .maybeSingle();
   raiseDb(error);
+
+  if (data) {
+    await syncEnrollmentForPurchase({
+      userId: String(data.user_id),
+      courseId: String(data.course_id),
+      purchaseId: String(data.id),
+      status,
+    });
+  }
 }

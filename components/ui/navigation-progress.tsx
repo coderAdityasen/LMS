@@ -1,69 +1,126 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+
+const NAV_START_EVENT = "lms:navigation-start";
+const NAV_DONE_EVENT = "lms:navigation-done";
+
+/** Dispatches a start event for imperative navigations or pending route actions. */
+export function startNavigationProgress() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(NAV_START_EVENT));
+  }
+}
+
+/** Dispatches a completion event so the top bar never stays stuck if navigation does not occur. */
+export function completeNavigationProgress() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(NAV_DONE_EVENT));
+  }
+}
 
 export function NavigationProgress() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const searchKey = searchParams?.toString() ?? "";
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState(0);
 
-  // Complete and reset loading when route changes
-  useEffect(() => {
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activeRef = useRef(false);
+  const hasMountedRef = useRef(false);
+
+  const clearTimers = useCallback(() => {
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+    if (resetTimerRef.current) {
+      clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = null;
+    }
+  }, []);
+
+  const start = useCallback(() => {
+    clearTimers();
+    activeRef.current = true;
+    setLoading(true);
+    setProgress(20);
+    intervalRef.current = setInterval(() => {
+      setProgress((prev) => {
+        if (prev >= 85) {
+          if (intervalRef.current) {
+            clearInterval(intervalRef.current);
+            intervalRef.current = null;
+          }
+          return prev;
+        }
+        return Math.min(85, prev + Math.floor(Math.random() * 15 + 5));
+      });
+    }, 200);
+  }, [clearTimers]);
+
+  const complete = useCallback(() => {
+    if (!activeRef.current) return;
+    clearTimers();
+    activeRef.current = false;
     setProgress(100);
-    const timer = setTimeout(() => {
+    resetTimerRef.current = setTimeout(() => {
       setLoading(false);
       setProgress(0);
+      resetTimerRef.current = null;
     }, 300);
-    return () => clearTimeout(timer);
-  }, [pathname, searchParams]);
+  }, [clearTimers]);
 
-  // Listen to clicks on links and form submits to start immediate top progress bar
+  // Complete and reset loading when route changes (skipping initial mount)
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    complete();
+  }, [pathname, searchKey, complete]);
 
-    const handleStart = () => {
-      setLoading(true);
-      setProgress(20);
-      interval = setInterval(() => {
-        setProgress((prev) => {
-          if (prev >= 85) {
-            clearInterval(interval);
-            return prev;
-          }
-          return prev + Math.floor(Math.random() * 15 + 5);
-        });
-      }, 200);
-    };
-
+  // Listen to internal link clicks and explicit navigation events (not arbitrary form submits,
+  // which may fail validation or stay on the same route and leave the bar stuck)
+  useEffect(() => {
     const handleClick = (e: MouseEvent) => {
-      const target = (e.target as HTMLElement)?.closest("a");
-      if (!target) return;
-      const href = target.getAttribute("href");
-      const isInternal = href && href.startsWith("/") && !href.startsWith("//") && target.getAttribute("target") !== "_blank";
-      const isSamePage = href === window.location.pathname + window.location.search;
-      if (isInternal && !isSamePage && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-        handleStart();
+      if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
+        return;
       }
-    };
+      const anchor = (e.target as HTMLElement | null)?.closest("a");
+      if (!anchor) return;
+      const rawHref = anchor.getAttribute("href");
+      if (!rawHref || rawHref.startsWith("#") || anchor.hasAttribute("download")) return;
+      const target = anchor.getAttribute("target");
+      if (target && target !== "_self") return;
 
-    const handleSubmit = (e: Event) => {
-      const form = e.target as HTMLFormElement;
-      if (form) {
-        handleStart();
+      try {
+        const url = new URL(anchor.href, window.location.href);
+        if (url.origin !== window.location.origin) return;
+        const nextPath = url.pathname + url.search;
+        const currentPath = window.location.pathname + window.location.search;
+        if (nextPath !== currentPath) {
+          start();
+        }
+      } catch {
+        // Ignore malformed href values
       }
     };
 
     document.addEventListener("click", handleClick);
-    document.addEventListener("submit", handleSubmit);
+    window.addEventListener(NAV_START_EVENT, start);
+    window.addEventListener(NAV_DONE_EVENT, complete);
 
     return () => {
       document.removeEventListener("click", handleClick);
-      document.removeEventListener("submit", handleSubmit);
-      if (interval) clearInterval(interval);
+      window.removeEventListener(NAV_START_EVENT, start);
+      window.removeEventListener(NAV_DONE_EVENT, complete);
+      clearTimers();
     };
-  }, []);
+  }, [start, complete, clearTimers]);
 
   if (!loading && progress === 0) return null;
 

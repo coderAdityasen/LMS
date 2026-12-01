@@ -1,0 +1,363 @@
+================================================================================
+LMS PLATFORM EXPANSION ARCHITECTURE & IMPLEMENTATION PLAN
+================================================================================
+
+Target Features:
+1. Student Dashboard (Overview: learning summary, upcoming live class, updates)
+2. Main Student Features:
+   - My Courses (purchased courses, syllabus, assessment-based completion,
+     resume-learning, admin/content create forms)
+   - Live Classes (upcoming Zoom sessions, meeting number, timings, teacher
+     details, reminders)
+   - Resource Library (subject-wise notes, PDFs, e-books, practice sheets,
+     downloadable materials)
+   - Assignments & Tests (attempt quizzes, submit assignments, review marks
+     and feedback, track improvement)
+   - Schedule & Notifications (class calendars, assignment deadlines, new
+     content alerts, important announcements)
+   - Certificates & Achievements (downloadable certificates after meeting
+     completion requirements, learning milestones)
+3. Course & Resource Marketplace:
+   - Unified hub to explore and buy offerings directly on the platform
+   - Bundled Packages (complete access to live classes, recorded content,
+     and study materials)
+
+--------------------------------------------------------------------------------
+1. KEY ARCHITECTURAL SHIFTS FROM CURRENT CODEBASE
+--------------------------------------------------------------------------------
+Current Foundations:
+- Route groups: app/(site), app/(learn), app/(manage)
+- Database schema: supabase/migrations/001_init.sql
+  (profiles, courses, course_pdfs, purchases)
+- Storage buckets: course-thumbnails (public), course-pdfs (private)
+- Data layer: lib/data/repository.ts + Server Actions in lib/actions/*
+
+Required Shifts:
+1. Move progress from localStorage to PostgreSQL:
+   - Currently components/pdf/pdf-viewer.tsx and
+     components/dashboard/purchased-courses.tsx store completion and resume
+     position in localStorage (meridian-complete:*, meridian-last:*).
+   - Server-side dashboard summaries, assessment-based lesson completion, and
+     certificate eligibility must be stored and verified in PostgreSQL.
+
+2. Decouple Billing ("purchases") from Course Access ("enrollments"):
+   - Currently purchases assumes 1 row = 1 course_id.
+   - Keep purchases as the order/payment record (supporting courses, bundles,
+     and standalone resources) and introduce an enrollments table so buying a
+     Bundled Package grants access to all included courses, live classes, and
+     study materials cleanly.
+
+3. Add a Dedicated Learner Shell:
+   - Create app/(learn)/layout.tsx with a LearnerSidebar (mirroring
+     app/(manage)/admin/layout.tsx and components/layout/admin-sidebar.tsx)
+     for navigating Overview, My Courses, Live Classes, Resource Library,
+     Assignments & Tests, Schedule & Notifications, and Certificates.
+
+--------------------------------------------------------------------------------
+2. DATABASE SCHEMA EXPANSION (supabase/migrations/002_lms_expansion.sql)
+--------------------------------------------------------------------------------
+All new tables should enable Row Level Security (RLS) and reuse public.is_admin().
+
+A. Marketplace & Bundled Packages
+- bundles:
+  - id (uuid PK)
+  - title (text)
+  - slug (text unique)
+  - description (text)
+  - thumbnail_url (text)
+  - price (decimal(10,2))
+  - compare_at_price (decimal(10,2), nullable)
+  - includes_live_classes (boolean default false)
+  - includes_recordings (boolean default true)
+  - includes_resources (boolean default true)
+  - is_published (boolean default false)
+  - created_at, updated_at (timestamptz)
+
+- bundle_courses:
+  - bundle_id (uuid FK -> bundles.id on delete cascade)
+  - course_id (uuid FK -> courses.id on delete cascade)
+  - primary key (bundle_id, course_id)
+
+- Update purchases:
+  - Add item_type ('course' | 'bundle' | 'resource')
+  - Add bundle_id (uuid FK -> bundles.id, nullable)
+  - Add resource_id (uuid FK -> resources.id, nullable)
+  - Make course_id nullable with CHECK constraint matching item_type.
+
+- enrollments:
+  - id (uuid PK)
+  - user_id (uuid FK -> profiles.id on delete cascade)
+  - course_id (uuid FK -> courses.id on delete cascade)
+  - purchase_id (uuid FK -> purchases.id)
+  - access_scope (jsonb: live_classes, recordings, resources flags)
+  - granted_at (timestamptz)
+  - unique (user_id, course_id)
+  - Populated automatically inside recordPayment() when a course or bundle
+    purchase completes.
+
+B. Courses, Recorded Content & Assessment-Based Progress
+- lessons (evolves/extends course_pdfs for multi-format lessons):
+  - id (uuid PK)
+  - course_id (uuid FK -> courses.id on delete cascade)
+  - module_title (text)
+  - title (text)
+  - summary (text)
+  - lesson_type ('pdf' | 'video' | 'hybrid')
+  - pdf_file_path (text, nullable)
+  - video_url (text, nullable)
+  - duration_seconds (int, nullable)
+  - sort_order (int)
+  - completion_mode ('manual' | 'assessment')
+  - required_assessment_id (uuid FK -> assessments.id, nullable)
+  - created_at (timestamptz)
+
+- lesson_progress:
+  - user_id (uuid FK -> profiles.id on delete cascade)
+  - lesson_id (uuid FK -> lessons.id on delete cascade)
+  - course_id (uuid FK -> courses.id on delete cascade)
+  - status ('in_progress' | 'completed')
+  - last_position_seconds (int default 0)
+  - completed_at (timestamptz, nullable)
+  - updated_at (timestamptz)
+  - primary key (user_id, lesson_id)
+
+C. Live Classes & Reminders
+- live_classes:
+  - id (uuid PK)
+  - course_id (uuid FK -> courses.id, nullable)
+  - bundle_id (uuid FK -> bundles.id, nullable)
+  - title (text)
+  - description (text)
+  - teacher_name (text)
+  - teacher_title (text)
+  - starts_at (timestamptz)
+  - duration_minutes (int)
+  - zoom_meeting_number (text)
+  - zoom_join_url (text) -- expose only to enrolled users via server query/RLS
+  - zoom_passcode (text) -- expose only to enrolled users via server query/RLS
+  - recording_url (text, nullable)
+  - status ('scheduled' | 'live' | 'completed' | 'cancelled')
+  - created_at (timestamptz)
+
+- class_reminders:
+  - user_id (uuid FK -> profiles.id on delete cascade)
+  - live_class_id (uuid FK -> live_classes.id on delete cascade)
+  - remind_minutes_before (int default 15)
+  - notified_at (timestamptz, nullable)
+  - primary key (user_id, live_class_id)
+
+D. Resource Library
+- resources:
+  - id (uuid PK)
+  - course_id (uuid FK -> courses.id, nullable for standalone resources)
+  - subject (text)
+  - resource_type ('notes' | 'pdf' | 'ebook' | 'practice_sheet')
+  - title (text)
+  - description (text)
+  - file_path (text -- private storage bucket: course-resources)
+  - is_free (boolean default false)
+  - price (decimal(10,2) default 0.00)
+  - is_published (boolean default true)
+  - created_at (timestamptz)
+
+E. Assignments & Tests
+- assessments:
+  - id (uuid PK)
+  - course_id (uuid FK -> courses.id on delete cascade)
+  - lesson_id (uuid FK -> lessons.id, nullable; passing marks lesson complete)
+  - title (text)
+  - type ('quiz' | 'assignment')
+  - instructions (text)
+  - due_at (timestamptz, nullable)
+  - max_score (decimal(6,2))
+  - passing_score (decimal(6,2))
+  - time_limit_minutes (int, nullable)
+  - is_published (boolean default false)
+  - created_at (timestamptz)
+
+- assessment_questions:
+  - id (uuid PK)
+  - assessment_id (uuid FK -> assessments.id on delete cascade)
+  - prompt (text)
+  - question_type ('mcq' | 'multi_select' | 'short_answer')
+  - options (jsonb)
+  - correct_answer (jsonb -- stripped from client responses; graded server-side)
+  - points (decimal(6,2))
+  - sort_order (int)
+
+- assessment_submissions:
+  - id (uuid PK)
+  - assessment_id (uuid FK -> assessments.id on delete cascade)
+  - user_id (uuid FK -> profiles.id on delete cascade)
+  - answers (jsonb, nullable)
+  - file_path (text, nullable -- student assignment upload)
+  - submission_text (text, nullable)
+  - score (decimal(6,2), nullable)
+  - status ('submitted' | 'graded' | 'passed' | 'failed')
+  - feedback (text, nullable)
+  - graded_by (uuid FK -> profiles.id, nullable)
+  - submitted_at (timestamptz)
+  - graded_at (timestamptz, nullable)
+
+F. Schedule, Announcements & Notifications
+- announcements:
+  - id (uuid PK)
+  - course_id (uuid FK -> courses.id, nullable for global announcements)
+  - title (text)
+  - body (text)
+  - category ('announcement' | 'new_content' | 'deadline')
+  - published_at (timestamptz)
+  - created_by (uuid FK -> profiles.id)
+
+- notifications:
+  - id (uuid PK)
+  - user_id (uuid FK -> profiles.id on delete cascade)
+  - type (text)
+  - title (text)
+  - message (text)
+  - href (text, nullable)
+  - is_read (boolean default false)
+  - created_at (timestamptz)
+
+- Note: Schedule & Calendar view aggregates live_classes.starts_at,
+  assessments.due_at, and announcements into one timeline query.
+
+G. Certificates & Achievements
+- certificates:
+  - id (uuid PK)
+  - user_id (uuid FK -> profiles.id on delete cascade)
+  - course_id (uuid FK -> courses.id on delete cascade)
+  - certificate_code (text unique)
+  - issued_at (timestamptz)
+  - completion_meta (jsonb)
+  - unique (user_id, course_id)
+
+- user_achievements:
+  - id (uuid PK)
+  - user_id (uuid FK -> profiles.id on delete cascade)
+  - badge_key (text)
+  - title (text)
+  - earned_at (timestamptz)
+  - unique (user_id, badge_key)
+
+--------------------------------------------------------------------------------
+3. ROUTE & UI MAP
+--------------------------------------------------------------------------------
+
+A. Student Portal (app/(learn)/dashboard/)
+Add app/(learn)/layout.tsx with LearnerSidebar:
+- /dashboard
+  - Dashboard Overview:
+    - Learning summary: enrolled courses count, overall progress %, recent
+      activity, and Resume Learning hero card
+    - Upcoming live class: next session date, time, teacher, Zoom join link
+    - Important updates: new resources, announcements, deadlines, reminders
+- /dashboard/courses & /dashboard/courses/[courseId]
+  - My Courses: purchased & bundle-unlocked courses, module syllabus,
+    assessment-based completion indicators, and resume-learning button
+- /dashboard/courses/[courseId]/[lessonId]
+  - Lesson Player: video + PDF viewer, server-backed lesson_progress, and
+    attached lesson quiz/assessment for completion
+- /dashboard/live-classes
+  - Live Classes: upcoming Zoom session numbers, timings, teacher details,
+    reminder toggles, join buttons, and past recordings
+- /dashboard/resources
+  - Resource Library: subject-wise notes, PDFs, e-books, practice sheets,
+    and signed-URL downloadable materials
+- /dashboard/assessments & /dashboard/assessments/[assessmentId]
+  - Assignments & Tests: attempt quizzes, upload/submit assignments, review
+    marks and feedback, and track score improvement over time
+- /dashboard/schedule
+  - Schedule & Notifications: class calendar/agenda, assignment deadlines,
+    new content alerts, and announcements with mark-as-read
+- /dashboard/certificates
+  - Certificates & Achievements: completion requirements progress, download
+    certificate PDF (/api/certificates/[certificateId]), and milestones
+
+B. Unified Marketplace (app/(site)/)
+- /courses (expand components/courses/catalog.tsx)
+  - Tabs/filters for All Offerings, Courses, Bundled Packages, Study Resources
+- /bundles/[bundleId] & /bundles/[bundleId]/checkout
+  - Bundle details showing included courses, live classes, recordings, and
+    study materials, plus unified checkout granting enrollments
+- /certificates/verify/[code]
+  - Public certificate verification page
+
+C. Admin Authoring & Grading (app/(manage)/admin/)
+Extend AdminSidebar using existing useActionState + SubmitButton + Zod patterns:
+- /admin/courses/[courseId]/curriculum (evolved from /pdfs)
+  - Create/edit modules, lessons (PDF/video), and assessment completion rules
+- /admin/live-classes
+  - Create/edit Zoom sessions (meeting number, join URL, passcode, teacher, time)
+- /admin/resources
+  - Upload and categorize notes, e-books, and practice sheets
+- /admin/assessments & /admin/assessments/[id]/submissions
+  - Create quizzes/questions & assignments; grade submissions and write feedback
+- /admin/bundles
+  - Create/edit Bundled Packages combining courses, live access, and resources
+- /admin/announcements
+  - Create announcements and dispatch student notifications
+
+--------------------------------------------------------------------------------
+4. CODEBASE MODULE ORGANIZATION (lib/)
+--------------------------------------------------------------------------------
+Split lib/data/repository.ts by domain and re-export from repository.ts:
+- lib/data/:
+  - courses-repo.ts
+  - progress-repo.ts
+  - live-classes-repo.ts
+  - resources-repo.ts
+  - assessments-repo.ts
+  - bundles-repo.ts
+  - notifications-repo.ts
+  - certificates-repo.ts
+
+- lib/actions/:
+  - progress.ts (markLessonProgress, saveVideoPosition)
+  - assessments.ts (saveAssessmentAction, submitQuizAction,
+    submitAssignmentAction, gradeSubmissionAction)
+  - live-classes.ts (saveLiveClassAction, toggleClassReminderAction)
+  - resources.ts (uploadResourceAction, getResourceDownloadUrlAction)
+  - bundles.ts (saveBundleAction, purchaseBundleAction)
+  - announcements.ts (publishAnnouncementAction, markNotificationReadAction)
+  - certificates.ts (claimCertificateAction)
+
+- lib/validators.ts:
+  - Add Zod schemas for lessons, live classes, resources, assessments,
+    submissions, bundles, and announcements.
+
+- lib/pdf/:
+  - Extend lib/pdf/simple-pdf.ts or add certificate-pdf.ts (e.g. pdf-lib)
+    for /api/certificates/[certificateId]/route.ts.
+
+--------------------------------------------------------------------------------
+5. RECOMMENDED IMPLEMENTATION PHASES
+--------------------------------------------------------------------------------
+Phase 1 - Foundation & Dashboard Overview:
+  - Run DB migration for enrollments, lessons, and lesson_progress.
+  - Build app/(learn)/layout.tsx with LearnerSidebar.
+  - Migrate PdfViewer and PurchasedCourses from localStorage to lesson_progress.
+  - Implement Dashboard Overview learning summary, recent activity, and resume.
+
+Phase 2 - Live Classes, Schedule & Notifications:
+  - Add live_classes, class_reminders, announcements, and notifications.
+  - Build Admin create forms for Zoom classes and announcements.
+  - Build Dashboard Upcoming Live Class card, Important Updates feed,
+    /dashboard/live-classes, and /dashboard/schedule.
+
+Phase 3 - Resource Library:
+  - Add resources table + private course-resources Storage bucket.
+  - Build Admin resource upload form and /dashboard/resources with subject
+    and type filters + signed URL downloads.
+
+Phase 4 - Assignments, Quizzes & Assessment-Based Completion:
+  - Add assessments, assessment_questions, and assessment_submissions.
+  - Build Admin quiz/assignment builder + grading/feedback UI.
+  - Build /dashboard/assessments and auto-complete lesson_progress on passing.
+
+Phase 5 - Certificates & Marketplace Bundles:
+  - Add certificates + PDF certificate generator + /dashboard/certificates.
+  - Add bundles + bundle_courses + Admin bundle create form.
+  - Expand /courses Marketplace with Bundled Packages & resource offerings
+    and wire checkout/webhooks to populate enrollments.
+================================================================================

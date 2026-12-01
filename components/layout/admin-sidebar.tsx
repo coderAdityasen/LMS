@@ -6,12 +6,15 @@ import {
   BookOpen,
   CreditCard,
   ExternalLink,
+  FolderOpen,
   GraduationCap,
   LayoutDashboard,
   Loader2,
   LogOut,
+  Megaphone,
   ShieldCheck,
   Sparkles,
+  Video,
 } from "lucide-react";
 import { signOut } from "@/lib/actions/auth";
 import { NavLink } from "@/components/layout/nav-link";
@@ -82,6 +85,21 @@ export function AdminSidebar({ user }: { user: SessionUser }) {
           <NavLink href="/admin/subscriptions" className={navItemClass} activeClassName={activeItemClass}>
             <CreditCard className="h-4 w-4 shrink-0 transition-colors group-hover:text-indigo-400" />
             <span>Subscriptions</span>
+          </NavLink>
+
+          <NavLink href="/admin/live-classes" className={navItemClass} activeClassName={activeItemClass}>
+            <Video className="h-4 w-4 shrink-0 transition-colors group-hover:text-indigo-400" />
+            <span>Live Classes</span>
+          </NavLink>
+
+          <NavLink href="/admin/resources" className={navItemClass} activeClassName={activeItemClass}>
+            <FolderOpen className="h-4 w-4 shrink-0 transition-colors group-hover:text-indigo-400" />
+            <span>Resource Library</span>
+          </NavLink>
+
+          <NavLink href="/admin/announcements" className={navItemClass} activeClassName={activeItemClass}>
+            <Megaphone className="h-4 w-4 shrink-0 transition-colors group-hover:text-indigo-400" />
+            <span>Announcements</span>
           </NavLink>
         </nav>
 

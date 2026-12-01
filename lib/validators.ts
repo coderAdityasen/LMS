@@ -95,6 +95,80 @@ export const pdfMetaSchema = z.object({
   title: z.string().trim().min(2, "Add a lesson title.").max(160),
   module_title: z.string().trim().min(2, "Add a module name.").max(160),
   summary: z.string().trim().max(2000).optional(),
+  lesson_type: z.enum(["pdf", "video", "hybrid"]).default("pdf"),
+  video_url: z
+    .string()
+    .trim()
+    .max(500)
+    .optional()
+    .refine((val) => !val || /^https?:\/\//i.test(val), "Video URL must start with http:// or https://"),
+  duration_minutes: z.coerce.number().min(0).max(1000).optional(),
+  completion_mode: z.enum(["manual", "assessment"]).default("manual"),
+});
+
+export const lessonProgressSchema = z.object({
+  courseId: z.string().min(1),
+  lessonId: z.string().min(1),
+  lastPositionSeconds: z.coerce.number().int().min(0).max(86400).optional(),
+});
+
+const optionalHttpUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .optional()
+  .refine((val) => !val || /^https?:\/\//i.test(val), "URL must start with http:// or https://");
+
+export const liveClassSchema = z.object({
+  course_id: z.string().trim().optional(),
+  title: z.string().trim().min(3, "Add a class title.").max(160),
+  description: z.string().trim().max(2000).optional(),
+  teacher_name: z.string().trim().min(2, "Add the teacher name.").max(100),
+  teacher_title: z.string().trim().max(120).optional(),
+  starts_at: z
+    .string()
+    .trim()
+    .min(1, "Select class date and time.")
+    .refine((val) => !Number.isNaN(new Date(val).getTime()), "Enter a valid date and time."),
+  duration_minutes: z.coerce.number().int().min(10, "Minimum 10 minutes.").max(600, "Max 600 minutes."),
+  zoom_meeting_number: z.string().trim().max(60).optional(),
+  zoom_join_url: optionalHttpUrl,
+  zoom_passcode: z.string().trim().max(40).optional(),
+  recording_url: optionalHttpUrl,
+  status: z.enum(["scheduled", "live", "completed", "cancelled"]).default("scheduled"),
+});
+
+export const announcementSchema = z.object({
+  course_id: z.string().trim().optional(),
+  title: z.string().trim().min(3, "Add a title.").max(160),
+  body: z.string().trim().min(5, "Add the announcement message.").max(3000),
+  category: z.enum(["announcement", "new_content", "deadline"]).default("announcement"),
+  due_at: z
+    .string()
+    .trim()
+    .optional()
+    .refine((val) => !val || !Number.isNaN(new Date(val).getTime()), "Enter a valid due date and time."),
+  href: z
+    .string()
+    .trim()
+    .max(500)
+    .optional()
+    .refine(
+      (val) => !val || val.startsWith("/") || /^https?:\/\//i.test(val),
+      "Link must be a relative /path or http(s) URL.",
+    ),
+});
+
+export const resourceSchema = z.object({
+  course_id: z.string().trim().optional(),
+  subject: z.string().trim().min(2, "Add a subject or category.").max(80),
+  resource_type: z.enum(["notes", "pdf", "ebook", "practice_sheet"]).default("notes"),
+  title: z.string().trim().min(2, "Add a resource title.").max(160),
+  description: z.string().trim().max(2000).optional(),
+  external_url: optionalHttpUrl,
+  is_free: z.boolean().default(false),
+  price: z.coerce.number().min(0, "Price cannot be negative.").max(9999).default(0),
+  is_published: z.boolean().default(true),
 });
 
 export const paymentEventSchema = z.object({

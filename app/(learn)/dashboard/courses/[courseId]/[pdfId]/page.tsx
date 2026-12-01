@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { PdfViewer } from "@/components/pdf/pdf-viewer";
 import { getCurrentUser, requireUser } from "@/lib/auth/current-user";
-import { getLessonForViewer } from "@/lib/data/repository";
+import { getLessonForViewer, getUserLessonProgress } from "@/lib/data/repository";
 
 export async function generateMetadata({ params }: { params: Promise<{ courseId: string; pdfId: string }> }) {
   const { courseId, pdfId } = await params;
@@ -14,9 +14,19 @@ export async function generateMetadata({ params }: { params: Promise<{ courseId:
 export default async function LessonPage({ params }: { params: Promise<{ courseId: string; pdfId: string }> }) {
   const { courseId, pdfId } = await params;
   const user = await requireUser();
-  const result = await getLessonForViewer(courseId, pdfId, user);
+  const [result, progress] = await Promise.all([
+    getLessonForViewer(courseId, pdfId, user),
+    getUserLessonProgress(user.id, courseId),
+  ]);
+
   if (!result.ok && result.reason === "forbidden") redirect(`/courses/${courseId}`);
   if (!result.ok) notFound();
+
+  const completedIds = progress.records
+    .filter((record) => record.status === "completed")
+    .map((record) => record.lesson_id);
+  const currentProgress = progress.records.find((record) => record.lesson_id === result.lesson.id);
+
   return (
     <PdfViewer
       courseId={result.course.id}
@@ -24,6 +34,9 @@ export default async function LessonPage({ params }: { params: Promise<{ courseI
       lesson={result.lesson}
       lessons={result.lessons}
       src={result.src}
+      initialCompletedIds={completedIds}
+      progressSynced={progress.supported}
+      initialPositionSeconds={currentProgress?.last_position_seconds ?? 0}
     />
   );
 }

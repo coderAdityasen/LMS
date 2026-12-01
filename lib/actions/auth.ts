@@ -69,7 +69,24 @@ export async function signUp(_prev: ActionState, formData: FormData): Promise<Ac
     },
   });
 
-  if (error) return { error: error.message };
+  if (error) {
+    const code = error.code;
+    const msg = error.message.toLowerCase();
+    if (code === "email_address_invalid" || (msg.includes("email address") && msg.includes("invalid"))) {
+      return {
+        error: `Email address "${email}" was rejected by our email service. Please use a real, active email address.`,
+      };
+    }
+    if (code === "over_email_send_rate_limit" || msg.includes("rate limit")) {
+      return {
+        error: "Too many confirmation emails were sent recently. Please wait a bit before trying again.",
+      };
+    }
+    if (code === "user_already_exists" || msg.includes("already registered")) {
+      return { error: "An account with this email already exists. Try logging in instead." };
+    }
+    return { error: error.message };
+  }
 
   if (!data.session) {
     return { message: "Account created! Check your email to confirm your account, then log in." };

@@ -150,6 +150,16 @@ export function PdfList({ courseId, pdfs }: { courseId: string; pdfs: CoursePdf[
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <p className="font-bold text-slate-900 text-sm">{pdf.title}</p>
+                          {pdf.lesson_type && pdf.lesson_type !== "pdf" ? (
+                            <span className="inline-flex items-center rounded-full border border-purple-100 bg-purple-50 px-2 py-0.5 text-[10px] font-semibold capitalize text-purple-700">
+                              {pdf.lesson_type === "hybrid" ? "Video + PDF" : "Video"}
+                            </span>
+                          ) : null}
+                          {pdf.completion_mode === "assessment" ? (
+                            <span className="inline-flex items-center rounded-full border border-amber-100 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                              Assessment-based
+                            </span>
+                          ) : null}
                           <span
                             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold border ${
                               isStorage
@@ -158,7 +168,7 @@ export function PdfList({ courseId, pdfs }: { courseId: string; pdfs: CoursePdf[
                             }`}
                           >
                             <FileCheck2 className="h-3 w-3" />
-                            <span>{isStorage ? "Supabase Storage" : "Handout"}</span>
+                            <span>{isStorage ? "Supabase Storage" : pdf.file_path ? "Handout" : "Video link"}</span>
                           </span>
                         </div>
                         {pdf.summary ? (
