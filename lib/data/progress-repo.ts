@@ -1,3 +1,8 @@
+import { listStudentAssessments } from "@/lib/data/assessments-repo";
+import {
+  hasEnrollmentOrPurchase,
+  listUserEnrolledCourseIds,
+} from "@/lib/data/enrollment-access";
 import { listStudentLiveClasses } from "@/lib/data/live-classes-repo";
 import {
   isDbUnavailable,
@@ -37,34 +42,7 @@ type RawEnrolledRow = {
   courses: (Record<string, unknown> & { course_pdfs?: RawCoursePdfSummary[] }) | null;
 };
 
-/** Checks whether a learner has course access via enrollments or completed purchases. */
-export async function hasEnrollmentOrPurchase(userId: string, courseId: string): Promise<boolean> {
-  const supabase = await createClient();
-
-  const enrollment = await supabase
-    .from("enrollments")
-    .select("id")
-    .eq("user_id", userId)
-    .eq("course_id", courseId)
-    .maybeSingle();
-
-  if (!enrollment.error && enrollment.data) return true;
-  if (enrollment.error && !isMissingSchemaObject(enrollment.error) && !isDbUnavailable(enrollment.error)) {
-    raiseDb(enrollment.error);
-  }
-
-  const purchase = await supabase
-    .from("purchases")
-    .select("id")
-    .eq("user_id", userId)
-    .eq("course_id", courseId)
-    .eq("payment_status", "completed")
-    .maybeSingle();
-
-  if (isDbUnavailable(purchase.error)) return false;
-  raiseDb(purchase.error);
-  return Boolean(purchase.data);
-}
+export { hasEnrollmentOrPurchase, listUserEnrolledCourseIds };
 
 /** Keeps the enrollments table aligned whenever a purchase is created or its status changes. */
 export async function syncEnrollmentForPurchase(input: {
@@ -201,6 +179,7 @@ async function fetchEnrolledCourseRows(userId: string): Promise<RawEnrolledRow[]
       .select("purchased_at, course_id, courses(*, course_pdfs(id, title, sort_order, created_at))")
       .eq("user_id", userId)
       .eq("payment_status", "completed")
+      .not("course_id", "is", null)
       .order("purchased_at", { ascending: false }),
   ]);
 
@@ -234,15 +213,28 @@ async function fetchEnrolledCourseRows(userId: string): Promise<RawEnrolledRow[]
 
 /** Builds server-computed learning summary, courses, recent activity, and overview updates. */
 export async function getStudentDashboardOverview(userId: string): Promise<DashboardOverview> {
-  const [rows, progress, liveClassesRes, announcementsRes, notificationsRes, resourcesRes] =
-    await Promise.all([
-      fetchEnrolledCourseRows(userId),
-      getUserLessonProgress(userId),
-      listStudentLiveClasses(userId),
-      listStudentAnnouncements(10),
-      listStudentNotifications(userId, 10),
-      listStudentResources(userId),
-    ]);
+  const supabase = await createClient();
+  const [
+    rows,
+    progress,
+    liveClassesRes,
+    announcementsRes,
+    notificationsRes,
+    resourcesRes,
+    assessmentsRes,
+    certsCheck,
+    bundlesCheck,
+  ] = await Promise.all([
+    fetchEnrolledCourseRows(userId),
+    getUserLessonProgress(userId),
+    listStudentLiveClasses(userId),
+    listStudentAnnouncements(10),
+    listStudentNotifications(userId, 10),
+    listStudentResources(userId),
+    listStudentAssessments(userId),
+    supabase.from("certificates").select("id").eq("user_id", userId).limit(1),
+    supabase.from("bundles").select("id").eq("is_published", true).limit(1),
+  ]);
 
   const lessonMetaById = new Map<
     string,
@@ -412,6 +404,26 @@ export async function getStudentDashboardOverview(userId: string): Promise<Dashb
     });
   }
 
+  for (const assessment of assessmentsRes.items.slice(0, 4)) {
+    const label = assessment.type === "quiz" ? "Quiz" : "Assignment";
+    const statusText = assessment.has_passed
+      ? `Passed (${assessment.best_score ?? assessment.passing_score}/${assessment.max_score})`
+      : assessment.latest_submission?.status === "submitted"
+      ? "Submitted · awaiting grade"
+      : assessment.due_at
+      ? `Passing score ${assessment.passing_score}/${assessment.max_score}`
+      : `${label} · ${assessment.course_title}`;
+
+    updates.push({
+      id: `assessment-${assessment.id}`,
+      kind: assessment.due_at && !assessment.has_passed ? "deadline" : "new_content",
+      title: `${label}: ${assessment.title}`,
+      description: statusText,
+      createdAt: assessment.due_at ?? assessment.created_at,
+      href: `/dashboard/assessments/${assessment.id}`,
+    });
+  }
+
   updates.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 
   return {
@@ -431,5 +443,8 @@ export async function getStudentDashboardOverview(userId: string): Promise<Dashb
     progressSynced: progress.supported,
     phase2Synced: liveClassesRes.supported && announcementsRes.supported && notificationsRes.supported,
     resourcesSynced: resourcesRes.supported,
+    assessmentsSynced: assessmentsRes.supported,
+    phase5Synced:
+      !isMissingSchemaObject(certsCheck.error) && !isMissingSchemaObject(bundlesCheck.error),
   };
 }

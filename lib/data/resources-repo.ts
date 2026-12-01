@@ -1,4 +1,7 @@
 import {
+  listPurchasedResourceIds,
+} from "@/lib/data/bundles-repo";
+import {
   isDbUnavailable,
   isMissingSchemaObject,
   mapResource,
@@ -8,25 +11,21 @@ import {
   dispatchNotifications,
   resolveAudienceUserIds,
 } from "@/lib/data/notifications-repo";
-import { hasEnrollmentOrPurchase } from "@/lib/data/progress-repo";
+import {
+  hasEnrollmentOrPurchase,
+  listUserEnrolledCourseIds,
+} from "@/lib/data/enrollment-access";
+import {
+  DOCUMENT_EXTENSIONS,
+  removePrivateBucketFile,
+  resolvePrivateFileUrl,
+  uploadPrivateBucketFile,
+} from "@/lib/data/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { ResourceItem, ResourceType, SessionUser } from "@/lib/types";
 
-const ALLOWED_EXTENSIONS = [
-  ".pdf",
-  ".epub",
-  ".doc",
-  ".docx",
-  ".ppt",
-  ".pptx",
-  ".xls",
-  ".xlsx",
-  ".csv",
-  ".txt",
-  ".md",
-  ".zip",
-];
+const RESOURCE_MIGRATION_HINT = "Run supabase/migrations/004_resource_library.sql first.";
 
 function assertResourceSchema(error: { message?: string; code?: string } | null) {
   if (isMissingSchemaObject(error)) {
@@ -36,66 +35,19 @@ function assertResourceSchema(error: { message?: string; code?: string } | null)
   }
 }
 
-async function listUserEnrolledCourseIds(userId: string): Promise<Set<string>> {
-  const supabase = await createClient();
-  const [enrollmentsRes, purchasesRes] = await Promise.all([
-    supabase.from("enrollments").select("course_id").eq("user_id", userId),
-    supabase
-      .from("purchases")
-      .select("course_id")
-      .eq("user_id", userId)
-      .eq("payment_status", "completed"),
-  ]);
-
-  const set = new Set<string>();
-  if (!enrollmentsRes.error) {
-    for (const row of enrollmentsRes.data ?? []) set.add(String(row.course_id));
-  }
-  if (!purchasesRes.error) {
-    for (const row of purchasesRes.data ?? []) set.add(String(row.course_id));
-  }
-  return set;
-}
-
 /** Uploads a study material file into the private course-resources storage bucket. */
 export async function storeResourceFile(
   scopeKey: string,
   file: File,
 ): Promise<{ filePath: string; fileName: string; fileSizeBytes: number }> {
-  if (file.size <= 0) throw new Error("The selected file is empty.");
-  if (file.size > 25 * 1024 * 1024) throw new Error("Resource files must be 25 MB or smaller.");
-
-  const originalName = file.name.trim() || "resource.pdf";
-  const lower = originalName.toLowerCase();
-  const extMatch = ALLOWED_EXTENSIONS.find((ext) => lower.endsWith(ext));
-  if (!extMatch) {
-    throw new Error(`Unsupported file format. Allowed: ${ALLOWED_EXTENSIONS.join(", ")}`);
-  }
-
-  const admin = createAdminClient();
-  if (!admin) throw new Error("SUPABASE_SERVICE_ROLE_KEY is required to upload resource files.");
-
-  const bytes = Buffer.from(await file.arrayBuffer());
-  const storagePath = `${scopeKey || "general"}/${crypto.randomUUID()}${extMatch}`;
-  const { error } = await admin.storage.from("course-resources").upload(storagePath, bytes, {
-    contentType: file.type || "application/octet-stream",
-    upsert: false,
+  return uploadPrivateBucketFile({
+    bucket: "course-resources",
+    scopeKey,
+    file,
+    maxBytes: 25 * 1024 * 1024,
+    allowedExtensions: DOCUMENT_EXTENSIONS,
+    migrationHint: RESOURCE_MIGRATION_HINT,
   });
-
-  if (error) {
-    if (/bucket.*not found/i.test(error.message)) {
-      throw new Error(
-        "Storage bucket 'course-resources' was not found. Run supabase/migrations/004_resource_library.sql first.",
-      );
-    }
-    throw new Error(error.message);
-  }
-
-  return {
-    filePath: `storage:${storagePath}`,
-    fileName: originalName,
-    fileSizeBytes: file.size,
-  };
 }
 
 /** Lists published resources visible to the learner along with download eligibility. */
@@ -104,13 +56,14 @@ export async function listStudentResources(
   isAdmin = false,
 ): Promise<{ items: ResourceItem[]; subjects: string[]; supported: boolean }> {
   const supabase = await createClient();
-  const [res, enrolledIds] = await Promise.all([
+  const [res, enrolledIds, purchasedResourceIds] = await Promise.all([
     supabase
       .from("resources")
       .select("*, courses(title)")
       .eq("is_published", true)
       .order("created_at", { ascending: false }),
     isAdmin ? Promise.resolve(new Set<string>()) : listUserEnrolledCourseIds(userId),
+    isAdmin ? Promise.resolve(new Set<string>()) : listPurchasedResourceIds(userId),
   ]);
 
   if (isMissingSchemaObject(res.error) || isDbUnavailable(res.error)) {
@@ -125,6 +78,7 @@ export async function listStudentResources(
     const canDownload =
       isAdmin ||
       mapped.is_free ||
+      purchasedResourceIds.has(mapped.id) ||
       (mapped.course_id ? enrolledIds.has(mapped.course_id) : mapped.price <= 0);
     return { ...mapped, can_download: canDownload };
   });
@@ -241,11 +195,7 @@ export async function deleteResource(id: string): Promise<void> {
   if (!existing) return;
 
   const filePath = String(existing.file_path ?? "");
-  if (filePath.startsWith("storage:") && admin) {
-    await admin.storage
-      .from("course-resources")
-      .remove([filePath.slice("storage:".length)]);
-  }
+  await removePrivateBucketFile("course-resources", filePath);
 
   const { error } = await supabase.from("resources").delete().eq("id", id);
   raiseDb(error);
@@ -271,31 +221,29 @@ export async function getResourceDownloadUrl(resourceId: string, user: SessionUs
     return { ok: false as const, reason: "missing" as const };
   }
 
-  const allowed =
+  let allowed =
     user.role === "admin" ||
     resource.is_free ||
     (resource.course_id
       ? await hasEnrollmentOrPurchase(user.id, resource.course_id)
       : resource.price <= 0);
 
+  if (!allowed && resource.price > 0) {
+    const purchasedIds = await listPurchasedResourceIds(user.id);
+    allowed = purchasedIds.has(resource.id);
+  }
+
   if (!allowed) {
     return { ok: false as const, reason: "forbidden" as const };
   }
 
-  let url = resource.file_path;
-  if (resource.file_path.startsWith("storage:")) {
-    if (!admin) throw new Error("SUPABASE_SERVICE_ROLE_KEY is required to download resources.");
-    const objectPath = resource.file_path.slice("storage:".length);
-    const { data: signed, error: signError } = await admin.storage
-      .from("course-resources")
-      .createSignedUrl(objectPath, 60 * 60, {
-        download: resource.file_name || true,
-      });
-    raiseDb(signError);
-    if (!signed?.signedUrl) {
-      return { ok: false as const, reason: "missing" as const };
-    }
-    url = signed.signedUrl;
+  const url = await resolvePrivateFileUrl({
+    bucket: "course-resources",
+    filePath: resource.file_path,
+    fileName: resource.file_name,
+  });
+  if (!url) {
+    return { ok: false as const, reason: "missing" as const };
   }
 
   if (admin) {

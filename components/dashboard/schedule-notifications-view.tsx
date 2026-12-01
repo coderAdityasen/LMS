@@ -117,7 +117,7 @@ export function ScheduleNotificationsView({
 
       <div className="grid gap-8 lg:grid-cols-3">
         {/* Left 2 Cols: Class Calendar + Agenda */}
-        <div className="space-y-6 lg:col-span-2">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
           {/* Calendar Card */}
           <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
@@ -302,7 +302,7 @@ export function ScheduleNotificationsView({
         </div>
 
         {/* Right Col: Notifications & Alerts Inbox */}
-        <section className="h-fit overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+        <section className="min-w-0 h-fit overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
             <div className="flex items-center gap-2">
               <Bell className="h-4 w-4 text-brand" />

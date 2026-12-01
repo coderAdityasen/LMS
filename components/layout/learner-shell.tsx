@@ -27,7 +27,7 @@ export function LearnerShell({
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 lg:flex">
+    <div className="flex h-dvh flex-col overflow-hidden bg-slate-50 text-slate-900 lg:flex-row">
       <LearnerSidebar
         user={user}
         unreadNotifications={unreadNotifications}
@@ -35,14 +35,14 @@ export function LearnerShell({
         onCloseMobile={() => setMobileOpen(false)}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
-              className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 lg:hidden"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
@@ -55,7 +55,7 @@ export function LearnerShell({
             </span>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <Link
               href="/dashboard/schedule"
               aria-label="Schedule and notifications"
@@ -77,15 +77,16 @@ export function LearnerShell({
             </Link>
             <Link
               href="/courses"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-dark"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-dark sm:px-3.5"
             >
               <Compass className="h-3.5 w-3.5" />
-              <span>Explore Courses</span>
+              <span className="sm:hidden">Explore</span>
+              <span className="hidden sm:inline">Explore Courses</span>
             </Link>
           </div>
         </header>
 
-        <main id="content" className="flex-1 px-4 py-8 sm:px-6 lg:px-8">
+        <main id="content" className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           <div className="mx-auto max-w-7xl">{children}</div>
         </main>
       </div>

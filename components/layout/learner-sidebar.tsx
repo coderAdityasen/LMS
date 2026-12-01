@@ -43,11 +43,6 @@ const navItemClass =
 const activeItemClass =
   "bg-brand/25 text-white border border-purple-400/35 shadow-sm";
 
-const upcomingModules = [
-  { label: "Assignments & Tests", icon: ClipboardCheck },
-  { label: "Certificates", icon: Award },
-];
-
 export function LearnerSidebar({
   user,
   unreadNotifications = 0,
@@ -63,7 +58,7 @@ export function LearnerSidebar({
 
   const content = (
     <div className="flex h-full flex-col bg-navy text-slate-200">
-      <div className="flex items-center justify-between border-b border-white/10 px-5 py-5">
+      <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-5">
         <div>
           <Logo tone="light" href="/dashboard" />
           <div className="mt-2 flex items-center gap-1.5">
@@ -110,6 +105,11 @@ export function LearnerSidebar({
             <span>Resource Library</span>
           </NavLink>
 
+          <NavLink href="/dashboard/assessments" className={navItemClass} activeClassName={activeItemClass}>
+            <ClipboardCheck className="h-4 w-4 shrink-0" />
+            <span>Assignments &amp; Tests</span>
+          </NavLink>
+
           <NavLink href="/dashboard/schedule" className={navItemClass} activeClassName={activeItemClass}>
             <CalendarDays className="h-4 w-4 shrink-0" />
             <span className="flex-1">Schedule &amp; Alerts</span>
@@ -119,31 +119,12 @@ export function LearnerSidebar({
               </span>
             ) : null}
           </NavLink>
-        </nav>
 
-        <p className="mb-2.5 mt-7 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-          Upcoming Modules
-        </p>
-        <div className="space-y-1">
-          {upcomingModules.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.label}
-                aria-disabled="true"
-                className="flex items-center justify-between rounded-xl px-3.5 py-2 text-xs font-medium text-slate-400/80"
-              >
-                <span className="flex items-center gap-3">
-                  <Icon className="h-4 w-4 shrink-0 text-slate-500" />
-                  <span>{item.label}</span>
-                </span>
-                <span className="rounded-md bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">
-                  Soon
-                </span>
-              </div>
-            );
-          })}
-        </div>
+          <NavLink href="/dashboard/certificates" className={navItemClass} activeClassName={activeItemClass}>
+            <Award className="h-4 w-4 shrink-0" />
+            <span>Certificates</span>
+          </NavLink>
+        </nav>
 
         <p className="mb-2.5 mt-7 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
           Explore
@@ -176,7 +157,7 @@ export function LearnerSidebar({
         </div>
       </div>
 
-      <div className="border-t border-white/10 bg-black/20 p-4">
+      <div className="shrink-0 border-t border-white/10 bg-black/20 p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-tr from-brand to-purple-400 text-sm font-bold text-white">
@@ -197,7 +178,7 @@ export function LearnerSidebar({
 
   return (
     <>
-      <aside className="hidden lg:sticky lg:top-0 lg:block lg:h-screen lg:w-64 lg:shrink-0 lg:border-r lg:border-white/10">
+      <aside className="hidden lg:flex lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col lg:overflow-hidden lg:border-r lg:border-white/10">
         {content}
       </aside>
 

@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import type { ResourceItem, ResourceType } from "@/lib/types";
 import { buttonClass } from "@/lib/ui";
-import { formatBytes, formatDate } from "@/lib/utils";
+import { formatBytes, formatDate, formatPrice } from "@/lib/utils";
 
 type TypeFilter = "all" | ResourceType;
 
@@ -255,6 +255,14 @@ export function ResourceLibraryView({
                       <Download className="h-3.5 w-3.5" />
                       <span>Download</span>
                     </a>
+                  ) : item.price > 0 ? (
+                    <Link
+                      href={`/resources/${item.id}/checkout`}
+                      className={buttonClass("primary", "sm")}
+                    >
+                      <Lock className="h-3.5 w-3.5" />
+                      <span>Unlock · {formatPrice(item.price)}</span>
+                    </Link>
                   ) : item.course_id ? (
                     <Link
                       href={`/courses/${item.course_id}`}
@@ -266,7 +274,7 @@ export function ResourceLibraryView({
                   ) : (
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
                       <Lock className="h-3.5 w-3.5" />
-                      Paid resource
+                      Locked resource
                     </span>
                   )}
                 </div>

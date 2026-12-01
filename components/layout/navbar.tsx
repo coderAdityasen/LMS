@@ -18,7 +18,7 @@ export async function Navbar() {
       <header className="border-b border-slate-100 bg-white/95 backdrop-blur-md">
         <div className={`${containerClass} flex h-18 items-center justify-between gap-4`}>
           {/* Left Column: Logo */}
-          <div className="flex items-center min-w-[170px] lg:min-w-[210px] flex-shrink-0">
+          <div className="flex items-center md:min-w-[170px] lg:min-w-[210px] shrink-0">
             <Logo />
           </div>
 
@@ -34,7 +34,7 @@ export async function Navbar() {
           </div>
 
           {/* Right Column: Navigation Items (Courses removed) */}
-          <div className="flex items-center justify-end min-w-[170px] lg:min-w-[210px] flex-shrink-0">
+          <div className="flex items-center justify-end md:min-w-[170px] lg:min-w-[210px] shrink-0">
             <nav className="hidden items-center gap-1.5 md:flex">
               {/* Explore Dropdown: lets user select course category on hover/click */}
               <NavExploreDropdown />

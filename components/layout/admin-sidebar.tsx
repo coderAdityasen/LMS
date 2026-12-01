@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useFormStatus } from "react-dom";
 import {
   BookOpen,
+  ClipboardCheck,
   CreditCard,
   ExternalLink,
   FolderOpen,
   GraduationCap,
+  Layers,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -15,6 +17,7 @@ import {
   ShieldCheck,
   Sparkles,
   Video,
+  X,
 } from "lucide-react";
 import { signOut } from "@/lib/actions/auth";
 import { NavLink } from "@/components/layout/nav-link";
@@ -40,13 +43,21 @@ const navItemClass =
 const activeItemClass =
   "bg-indigo-600/15 text-indigo-400 border border-indigo-500/25 shadow-sm shadow-indigo-950/50 hover:bg-indigo-600/20 hover:text-indigo-300";
 
-export function AdminSidebar({ user }: { user: SessionUser }) {
+export function AdminSidebar({
+  user,
+  mobileOpen = false,
+  onCloseMobile,
+}: {
+  user: SessionUser;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
+}) {
   const initial = (user.full_name || user.email || "A").trim().charAt(0).toUpperCase();
 
-  return (
-    <aside className="flex flex-col border-b border-slate-800 bg-[#0B132B] text-slate-200 lg:min-h-screen lg:w-64 lg:border-b-0 lg:border-r">
+  const content = (
+    <div className="flex h-full flex-col bg-[#0B132B] text-slate-200">
       {/* Brand Header */}
-      <div className="flex items-center justify-between px-5 py-5 border-b border-slate-800/80">
+      <div className="flex shrink-0 items-center justify-between border-b border-slate-800/80 px-5 py-5">
         <div>
           <Logo tone="light" href="/admin" />
           <div className="mt-2 flex items-center gap-1.5">
@@ -59,6 +70,16 @@ export function AdminSidebar({ user }: { user: SessionUser }) {
             </span>
           </div>
         </div>
+        {onCloseMobile ? (
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            aria-label="Close navigation"
+            className="grid h-8 w-8 place-items-center rounded-lg text-slate-300 hover:bg-white/10 lg:hidden"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        ) : null}
       </div>
 
       {/* Main Navigation */}
@@ -66,7 +87,7 @@ export function AdminSidebar({ user }: { user: SessionUser }) {
         <p className="px-3 text-[11px] font-bold tracking-wider uppercase text-slate-400 mb-2.5">
           Management
         </p>
-        <nav className="space-y-1.5">
+        <nav className="space-y-1.5" onClick={onCloseMobile}>
           <NavLink href="/admin" exact className={navItemClass} activeClassName={activeItemClass}>
             <LayoutDashboard className="h-4 w-4 shrink-0 transition-colors group-hover:text-indigo-400" />
             <span>Dashboard</span>
@@ -97,6 +118,16 @@ export function AdminSidebar({ user }: { user: SessionUser }) {
             <span>Resource Library</span>
           </NavLink>
 
+          <NavLink href="/admin/assessments" className={navItemClass} activeClassName={activeItemClass}>
+            <ClipboardCheck className="h-4 w-4 shrink-0 transition-colors group-hover:text-indigo-400" />
+            <span>Assignments &amp; Tests</span>
+          </NavLink>
+
+          <NavLink href="/admin/bundles" className={navItemClass} activeClassName={activeItemClass}>
+            <Layers className="h-4 w-4 shrink-0 transition-colors group-hover:text-indigo-400" />
+            <span>Bundled Packages</span>
+          </NavLink>
+
           <NavLink href="/admin/announcements" className={navItemClass} activeClassName={activeItemClass}>
             <Megaphone className="h-4 w-4 shrink-0 transition-colors group-hover:text-indigo-400" />
             <span>Announcements</span>
@@ -104,9 +135,9 @@ export function AdminSidebar({ user }: { user: SessionUser }) {
         </nav>
 
         <p className="mt-8 px-3 text-[11px] font-bold tracking-wider uppercase text-slate-400 mb-2.5">
-          Preview & Storefront
+          Preview &amp; Storefront
         </p>
-        <nav className="space-y-1.5">
+        <nav className="space-y-1.5" onClick={onCloseMobile}>
           <Link
             href="/"
             target="_blank"
@@ -136,7 +167,7 @@ export function AdminSidebar({ user }: { user: SessionUser }) {
       </div>
 
       {/* Admin User Footer Profile */}
-      <div className="border-t border-slate-800/80 bg-slate-950/40 p-4">
+      <div className="shrink-0 border-t border-slate-800/80 bg-slate-950/40 p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 text-sm font-bold text-white shadow-sm shadow-indigo-950">
@@ -155,6 +186,26 @@ export function AdminSidebar({ user }: { user: SessionUser }) {
           </form>
         </div>
       </div>
-    </aside>
+    </div>
+  );
+
+  return (
+    <>
+      <aside className="hidden lg:flex lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col lg:overflow-hidden lg:border-r lg:border-slate-800">
+        {content}
+      </aside>
+
+      {mobileOpen ? (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <button
+            type="button"
+            aria-label="Close menu backdrop"
+            onClick={onCloseMobile}
+            className="absolute inset-0 bg-black/50 backdrop-blur-xs"
+          />
+          <div className="relative h-full w-72 max-w-[85vw] shadow-2xl">{content}</div>
+        </div>
+      ) : null}
+    </>
   );
 }

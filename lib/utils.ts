@@ -49,6 +49,15 @@ export function formatBytes(bytes: number | null | undefined) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+export function slugify(text: string) {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+}
+
 export function toDatetimeLocalValue(iso: string) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";

@@ -171,10 +171,90 @@ export const resourceSchema = z.object({
   is_published: z.boolean().default(true),
 });
 
-export const paymentEventSchema = z.object({
-  user_id: z.string().uuid(),
-  course_id: z.string().uuid(),
-  amount: z.coerce.number().min(0),
-  status: z.enum(["pending", "completed", "refunded"]),
-  payment_reference: z.string().trim().min(3).max(160),
+export const assessmentSchema = z
+  .object({
+    course_id: z.string().uuid("Select a course for this assessment."),
+    lesson_id: z.string().trim().optional(),
+    title: z.string().trim().min(3, "Add an assessment title.").max(160),
+    type: z.enum(["quiz", "assignment"]).default("quiz"),
+    instructions: z.string().trim().max(4000).optional(),
+    due_at: z
+      .string()
+      .trim()
+      .optional()
+      .refine((val) => !val || !Number.isNaN(new Date(val).getTime()), "Enter a valid due date and time."),
+    max_score: z.coerce.number().positive("Max score must be greater than 0.").max(1000).default(100),
+    passing_score: z.coerce.number().min(0, "Passing score cannot be negative.").max(1000).default(70),
+    time_limit_minutes: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(600, "Time limit cannot exceed 600 minutes.")
+      .optional(),
+    is_published: z.boolean().default(true),
+  })
+  .refine((data) => data.passing_score <= data.max_score, {
+    message: "Passing score cannot exceed max score.",
+    path: ["passing_score"],
+  });
+
+export const assessmentQuestionSchema = z.object({
+  assessment_id: z.string().uuid("Invalid assessment."),
+  prompt: z.string().trim().min(3, "Add a question prompt.").max(1500),
+  question_type: z.enum(["mcq", "multi_select", "short_answer"]).default("mcq"),
+  options: z.array(z.string().trim().min(1)).default([]),
+  correct_answer: z.union([z.string().trim(), z.array(z.string().trim())]),
+  points: z.coerce.number().positive("Points must be positive.").max(1000).default(10),
+  sort_order: z.coerce.number().int().min(0).max(999).default(0),
 });
+
+export const assignmentSubmitSchema = z.object({
+  assessment_id: z.string().uuid("Invalid assessment."),
+  submission_text: z.string().trim().max(15000).optional(),
+  external_url: optionalHttpUrl,
+});
+
+export const gradeSubmissionSchema = z.object({
+  submission_id: z.string().uuid("Invalid submission."),
+  assessment_id: z.string().uuid("Invalid assessment."),
+  score: z.coerce.number().min(0, "Score cannot be negative.").max(1000),
+  feedback: z.string().trim().max(4000).optional(),
+});
+
+export const bundleSchema = z.object({
+  title: z.string().trim().min(3, "Add a bundle title.").max(160),
+  slug: z
+    .string()
+    .trim()
+    .max(90)
+    .optional()
+    .refine((val) => !val || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(val), "Slug must contain lowercase letters, numbers, and hyphens."),
+  description: z.string().trim().max(3000).optional(),
+  thumbnail_url: optionalHttpUrl,
+  price: z.coerce.number().min(0, "Price cannot be negative.").max(99999),
+  compare_at_price: z.coerce.number().min(0).max(99999).optional(),
+  includes_live_classes: z.boolean().default(false),
+  includes_recordings: z.boolean().default(true),
+  includes_resources: z.boolean().default(true),
+  is_published: z.boolean().default(true),
+  course_ids: z.array(z.string().uuid()).min(1, "Select at least one course for this bundle."),
+});
+
+export const paymentEventSchema = z
+  .object({
+    user_id: z.string().uuid(),
+    item_type: z.enum(["course", "bundle", "resource"]).default("course"),
+    course_id: z.string().uuid().optional(),
+    bundle_id: z.string().uuid().optional(),
+    resource_id: z.string().uuid().optional(),
+    amount: z.coerce.number().min(0),
+    status: z.enum(["pending", "completed", "refunded"]),
+    payment_reference: z.string().trim().min(3).max(160),
+  })
+  .refine(
+    (data) =>
+      (data.item_type === "course" && Boolean(data.course_id)) ||
+      (data.item_type === "bundle" && Boolean(data.bundle_id)) ||
+      (data.item_type === "resource" && Boolean(data.resource_id)),
+    { message: "Matching course_id, bundle_id, or resource_id is required." },
+  );

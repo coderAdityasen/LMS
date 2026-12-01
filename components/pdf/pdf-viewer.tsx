@@ -48,6 +48,16 @@ function normalizeEmbedUrl(url: string): string | null {
   return null;
 }
 
+export type LinkedLessonAssessment = {
+  id: string;
+  title: string;
+  type: "quiz" | "assignment";
+  passingScore: number;
+  maxScore: number;
+  hasPassed: boolean;
+  bestScore: number | null;
+};
+
 export function PdfViewer({
   courseId,
   courseTitle,
@@ -57,6 +67,7 @@ export function PdfViewer({
   initialCompletedIds = [],
   progressSynced = false,
   initialPositionSeconds = 0,
+  linkedAssessment = null,
 }: {
   courseId: string;
   courseTitle: string;
@@ -66,6 +77,7 @@ export function PdfViewer({
   initialCompletedIds?: string[];
   progressSynced?: boolean;
   initialPositionSeconds?: number;
+  linkedAssessment?: LinkedLessonAssessment | null;
 }) {
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState<string[]>(initialCompletedIds);
@@ -262,6 +274,21 @@ export function PdfViewer({
                   Assessment-based completion
                 </span>
               ) : null}
+              {linkedAssessment ? (
+                <Link
+                  href={`/dashboard/assessments/${linkedAssessment.id}`}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
+                    linkedAssessment.hasPassed
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                      : "border-purple-200 bg-brand-soft text-brand hover:bg-purple-100"
+                  }`}
+                >
+                  <ClipboardCheck className="h-3 w-3" />
+                  {linkedAssessment.hasPassed
+                    ? `${linkedAssessment.title} · Passed (${linkedAssessment.bestScore}/${linkedAssessment.maxScore})`
+                    : `Complete ${linkedAssessment.type}: ${linkedAssessment.title}`}
+                </Link>
+              ) : null}
             </div>
             <h1 className="mt-1 text-xl font-bold sm:text-2xl">{lesson.title}</h1>
             {lesson.summary ? <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">{lesson.summary}</p> : null}
@@ -333,23 +360,33 @@ export function PdfViewer({
               <span />
             )}
 
-            <button
-              type="button"
-              onClick={toggleComplete}
-              disabled={isSaving}
-              className={buttonClass(
-                isCompleted ? "secondary" : "primary",
-                "sm",
-                "shadow-xs transition-transform active:scale-95",
-              )}
-            >
-              {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-              {isCompleted
-                ? "Completed"
-                : isAssessmentGated
-                ? "Requires assessment"
-                : "Mark complete"}
-            </button>
+            {isAssessmentGated && !isCompleted && linkedAssessment ? (
+              <Link
+                href={`/dashboard/assessments/${linkedAssessment.id}`}
+                className={buttonClass("primary", "sm", "shadow-xs transition-transform active:scale-95")}
+              >
+                <ClipboardCheck className="h-4 w-4" />
+                {linkedAssessment.type === "quiz" ? "Take lesson quiz" : "Open lesson assignment"}
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={toggleComplete}
+                disabled={isSaving}
+                className={buttonClass(
+                  isCompleted ? "secondary" : "primary",
+                  "sm",
+                  "shadow-xs transition-transform active:scale-95",
+                )}
+              >
+                {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                {isCompleted
+                  ? "Completed"
+                  : isAssessmentGated
+                  ? "Requires assessment"
+                  : "Mark complete"}
+              </button>
+            )}
 
             {next ? (
               <Link

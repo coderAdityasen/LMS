@@ -37,6 +37,8 @@ export function DashboardOverviewView({
     progressSynced,
     phase2Synced,
     resourcesSynced,
+    assessmentsSynced,
+    phase5Synced,
   } = overview;
 
   const stats = [
@@ -102,7 +104,7 @@ export function DashboardOverviewView({
         </div>
       </div>
 
-      {(!progressSynced || !phase2Synced || !resourcesSynced) && isAdmin ? (
+      {(!progressSynced || !phase2Synced || !resourcesSynced || !assessmentsSynced || !phase5Synced) && isAdmin ? (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 space-y-1">
           {!progressSynced ? (
             <p>
@@ -129,6 +131,24 @@ export function DashboardOverviewView({
                 supabase/migrations/004_resource_library.sql
               </code>{" "}
               in Supabase SQL Editor to enable the subject-wise Resource Library.
+            </p>
+          ) : null}
+          {!assessmentsSynced ? (
+            <p>
+              <strong>Phase 4 migration pending:</strong> Run{" "}
+              <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono">
+                supabase/migrations/005_assessments.sql
+              </code>{" "}
+              in Supabase SQL Editor to enable quizzes, assignments, marks, and assessment-based completion.
+            </p>
+          ) : null}
+          {!phase5Synced ? (
+            <p>
+              <strong>Phase 5 migration pending:</strong> Run{" "}
+              <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono">
+                supabase/migrations/006_certificates_marketplace.sql
+              </code>{" "}
+              in Supabase SQL Editor to enable certificates, achievements, and bundled packages.
             </p>
           ) : null}
         </div>
@@ -231,7 +251,7 @@ export function DashboardOverviewView({
       {/* Main 2-Column Overview Grid */}
       <div className="grid gap-8 lg:grid-cols-3">
         {/* Left 2 Cols: Recent Activity + Enrolled Courses */}
-        <div className="space-y-8 lg:col-span-2">
+        <div className="min-w-0 space-y-8 lg:col-span-2">
           {/* Recent Activity */}
           <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
             <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
@@ -353,7 +373,7 @@ export function DashboardOverviewView({
         </div>
 
         {/* Right Column: Upcoming Live Class + Important Updates */}
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           {/* Upcoming Live Class */}
           <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
             <div className="flex items-center justify-between">

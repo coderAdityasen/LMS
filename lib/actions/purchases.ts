@@ -3,7 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin, requireUser } from "@/lib/auth/current-user";
-import { getCourse, hasCompletedPurchase, recordPayment, updateSubscriptionStatus } from "@/lib/data/repository";
+import {
+  getCourse,
+  getPublishedResourceById,
+  hasCompletedPurchase,
+  listPurchasedResourceIds,
+  recordPayment,
+  updateSubscriptionStatus,
+} from "@/lib/data/repository";
 import type { PaymentStatus } from "@/lib/types";
 
 export async function purchaseCourse(formData: FormData) {
@@ -31,6 +38,38 @@ export async function purchaseCourse(formData: FormData) {
   revalidatePath("/dashboard");
   revalidatePath(`/courses/${courseId}`);
   redirect(`/dashboard/courses/${courseId}?enrolled=1`);
+}
+
+export async function purchaseResourceAction(formData: FormData) {
+  const user = await requireUser();
+  const resourceId = String(formData.get("resource_id") ?? "").trim();
+  const { resource } = await getPublishedResourceById(resourceId);
+  if (!resource) {
+    redirect("/courses?tab=resources");
+  }
+
+  const owned = await listPurchasedResourceIds(user.id);
+  if (owned.has(resource.id)) {
+    redirect("/dashboard/resources");
+  }
+
+  try {
+    await recordPayment({
+      user_id: user.id,
+      item_type: "resource",
+      resource_id: resource.id,
+      amount_paid: resource.is_free ? 0 : resource.price,
+      payment_status: "completed",
+      payment_reference: `resource_${crypto.randomUUID()}`,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Resource unlock failed.";
+    redirect(`/resources/${resource.id}/checkout?error=${encodeURIComponent(message)}`);
+  }
+
+  revalidatePath("/dashboard/resources");
+  revalidatePath("/courses");
+  redirect("/dashboard/resources");
 }
 
 export async function updateSubscriptionStatusAction(formData: FormData) {

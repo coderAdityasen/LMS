@@ -201,33 +201,6 @@ export default async function AdminHomePage() {
               </Link>
             </div>
           </div>
-
-          {/* Infrastructure Health Card */}
-          <div className="rounded-2xl border border-slate-200/80 bg-gradient-to-br from-slate-900 to-[#0B132B] p-6 text-white shadow-xs">
-            <div className="flex items-center gap-2 font-bold text-emerald-400">
-              <ShieldCheck className="h-5 w-5" />
-              <span className="text-sm">Supabase Infrastructure</span>
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-slate-300">
-              Your courses, students, and subscriptions are managed under strict PostgreSQL Row Level Security.
-            </p>
-            <div className="mt-4 space-y-2 border-t border-slate-800 pt-4 text-xs text-slate-400">
-              <div className="flex items-center justify-between">
-                <span>Database</span>
-                <span className="font-semibold text-emerald-400 flex items-center gap-1">
-                  <CheckCircle2 className="h-3 w-3" /> Online
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span>PDF Storage Bucket</span>
-                <span className="font-semibold text-slate-200">course-pdfs (Private)</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span>Access Control</span>
-                <span className="font-semibold text-indigo-400">Signed URLs (1h)</span>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
     </div>

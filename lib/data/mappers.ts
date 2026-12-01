@@ -1,6 +1,15 @@
 import type {
   AnnouncementCategory,
   AnnouncementItem,
+  AssessmentItem,
+  AssessmentQuestionAdmin,
+  AssessmentQuestionPublic,
+  AssessmentSubmissionItem,
+  AssessmentType,
+  BundleCourseSummary,
+  BundleItem,
+  CertificateCompletionMeta,
+  CertificateItem,
   CompletionMode,
   Course,
   CourseMetadata,
@@ -15,8 +24,12 @@ import type {
   NotificationType,
   PaymentStatus,
   Purchase,
+  PurchaseItemType,
+  QuestionBreakdownItem,
+  QuestionType,
   ResourceItem,
   ResourceType,
+  SubmissionStatus,
 } from "@/lib/types";
 
 const levels: Level[] = ["Beginner", "Intermediate", "Advanced"];
@@ -94,14 +107,18 @@ export function mapLessonProgress(row: Record<string, unknown>): LessonProgressR
   };
 }
 
-function readCourseTitle(coursesField: unknown): string {
-  if (!coursesField) return "All Courses";
-  if (Array.isArray(coursesField)) {
-    const first = coursesField[0] as { title?: unknown } | undefined;
-    return first?.title ? String(first.title) : "All Courses";
+function readRelationTitle(field: unknown, fallback: string): string {
+  if (!field) return fallback;
+  if (Array.isArray(field)) {
+    const first = field[0] as { title?: unknown } | undefined;
+    return first?.title ? String(first.title) : fallback;
   }
-  const obj = coursesField as { title?: unknown };
-  return obj.title ? String(obj.title) : "All Courses";
+  const obj = field as { title?: unknown };
+  return obj.title ? String(obj.title) : fallback;
+}
+
+function readCourseTitle(coursesField: unknown): string {
+  return readRelationTitle(coursesField, "All Courses");
 }
 
 export function mapLiveClass(row: Record<string, unknown>): LiveClass {
@@ -199,11 +216,181 @@ export function mapResource(row: Record<string, unknown>): ResourceItem {
   };
 }
 
-export function mapPurchase(row: Record<string, unknown>): Purchase {
+export function mapAssessment(row: Record<string, unknown>): AssessmentItem {
+  const type: AssessmentType = row.type === "assignment" ? "assignment" : "quiz";
+  const lessonTitle = row.course_pdfs ? readRelationTitle(row.course_pdfs, "") : "";
+  return {
+    id: String(row.id),
+    course_id: String(row.course_id),
+    course_title: readCourseTitle(row.courses),
+    lesson_id: row.lesson_id == null ? null : String(row.lesson_id),
+    lesson_title: lessonTitle || null,
+    title: String(row.title ?? ""),
+    type,
+    instructions: row.instructions == null ? null : String(row.instructions),
+    due_at: row.due_at == null ? null : String(row.due_at),
+    max_score: Number(row.max_score ?? 100),
+    passing_score: Number(row.passing_score ?? 70),
+    time_limit_minutes: row.time_limit_minutes == null ? null : Number(row.time_limit_minutes),
+    is_published: Boolean(row.is_published),
+    created_at: String(row.created_at ?? new Date().toISOString()),
+  };
+}
+
+export function mapAssessmentQuestionPublic(
+  row: Record<string, unknown>,
+): AssessmentQuestionPublic {
+  const rawType = row.question_type;
+  const question_type: QuestionType =
+    rawType === "multi_select" || rawType === "short_answer" || rawType === "mcq"
+      ? rawType
+      : "mcq";
+  const options = Array.isArray(row.options) ? row.options.map(String) : [];
+
+  return {
+    id: String(row.id),
+    assessment_id: String(row.assessment_id),
+    prompt: String(row.prompt ?? ""),
+    question_type,
+    options,
+    points: Number(row.points ?? 10),
+    sort_order: Number(row.sort_order ?? 0),
+    created_at: String(row.created_at ?? new Date().toISOString()),
+  };
+}
+
+export function mapAssessmentQuestionAdmin(
+  row: Record<string, unknown>,
+): AssessmentQuestionAdmin {
+  const base = mapAssessmentQuestionPublic(row);
+  const rawAnswer = row.correct_answer;
+  const correct_answer = Array.isArray(rawAnswer)
+    ? rawAnswer.map(String)
+    : rawAnswer == null
+    ? ""
+    : String(rawAnswer);
+
+  return {
+    ...base,
+    correct_answer,
+  };
+}
+
+export function mapAssessmentSubmission(
+  row: Record<string, unknown>,
+): AssessmentSubmissionItem {
+  const rawStatus = row.status;
+  const status: SubmissionStatus =
+    rawStatus === "graded" ||
+    rawStatus === "passed" ||
+    rawStatus === "failed" ||
+    rawStatus === "submitted"
+      ? rawStatus
+      : "submitted";
+
+  const rawAnswers =
+    row.answers && typeof row.answers === "object" && !Array.isArray(row.answers)
+      ? (row.answers as Record<string, string | string[]>)
+      : null;
+
+  const rawBreakdown = Array.isArray(row.grading_breakdown)
+    ? (row.grading_breakdown as QuestionBreakdownItem[])
+    : null;
+
+  return {
+    id: String(row.id),
+    assessment_id: String(row.assessment_id),
+    user_id: String(row.user_id),
+    attempt_number: Number(row.attempt_number ?? 1),
+    answers: rawAnswers,
+    grading_breakdown: rawBreakdown,
+    file_path: row.file_path == null ? null : String(row.file_path),
+    file_name: row.file_name == null ? null : String(row.file_name),
+    file_size_bytes: row.file_size_bytes == null ? null : Number(row.file_size_bytes),
+    submission_text: row.submission_text == null ? null : String(row.submission_text),
+    score: row.score == null ? null : Number(row.score),
+    max_score_snapshot: row.max_score_snapshot == null ? null : Number(row.max_score_snapshot),
+    status,
+    feedback: row.feedback == null ? null : String(row.feedback),
+    graded_by: row.graded_by == null ? null : String(row.graded_by),
+    submitted_at: String(row.submitted_at ?? new Date().toISOString()),
+    graded_at: row.graded_at == null ? null : String(row.graded_at),
+  };
+}
+
+export function mapBundle(row: Record<string, unknown>): BundleItem {
+  const rawCourses = Array.isArray(row.bundle_courses) ? row.bundle_courses : [];
+  const courses: BundleCourseSummary[] = [];
+  for (const entry of rawCourses) {
+    const rec = entry as { courses?: Record<string, unknown> | Record<string, unknown>[] | null };
+    const c = Array.isArray(rec.courses) ? rec.courses[0] : rec.courses;
+    if (!c) continue;
+    const meta = normalizeMetadata(c.metadata);
+    courses.push({
+      id: String(c.id),
+      title: String(c.title ?? "Course"),
+      thumbnail_url: c.thumbnail_url == null ? null : String(c.thumbnail_url),
+      price: Number(c.price ?? 0),
+      category: meta.category,
+      partner: meta.partner,
+      duration_label: meta.duration_label,
+      level: meta.level,
+    });
+  }
+
+  return {
+    id: String(row.id),
+    title: String(row.title ?? ""),
+    slug: String(row.slug ?? row.id),
+    description: row.description == null ? null : String(row.description),
+    thumbnail_url: row.thumbnail_url == null ? null : String(row.thumbnail_url),
+    price: Number(row.price ?? 0),
+    compare_at_price: row.compare_at_price == null ? null : Number(row.compare_at_price),
+    includes_live_classes: Boolean(row.includes_live_classes),
+    includes_recordings: row.includes_recordings === undefined ? true : Boolean(row.includes_recordings),
+    includes_resources: row.includes_resources === undefined ? true : Boolean(row.includes_resources),
+    is_published: Boolean(row.is_published),
+    created_at: String(row.created_at ?? new Date().toISOString()),
+    courses,
+  };
+}
+
+export function mapCertificate(row: Record<string, unknown>): CertificateItem {
+  const rawMeta =
+    row.completion_meta && typeof row.completion_meta === "object"
+      ? (row.completion_meta as Partial<CertificateCompletionMeta>)
+      : {};
+
   return {
     id: String(row.id),
     user_id: String(row.user_id),
     course_id: String(row.course_id),
+    certificate_code: String(row.certificate_code ?? ""),
+    issued_at: String(row.issued_at ?? new Date().toISOString()),
+    completion_meta: {
+      student_name: String(rawMeta.student_name ?? "Learner"),
+      course_title: String(rawMeta.course_title ?? "Course"),
+      partner: String(rawMeta.partner ?? "Eminence Career Solution"),
+      instructor_name: String(rawMeta.instructor_name ?? "Eminence Instructor"),
+      lessons_completed: Number(rawMeta.lessons_completed ?? 0),
+      total_lessons: Number(rawMeta.total_lessons ?? 0),
+      assessments_passed: Number(rawMeta.assessments_passed ?? 0),
+      total_assessments: Number(rawMeta.total_assessments ?? 0),
+    },
+  };
+}
+
+export function mapPurchase(row: Record<string, unknown>): Purchase {
+  const rawType = row.item_type;
+  const item_type: PurchaseItemType =
+    rawType === "bundle" || rawType === "resource" ? rawType : "course";
+  return {
+    id: String(row.id),
+    user_id: String(row.user_id),
+    item_type,
+    course_id: row.course_id == null ? null : String(row.course_id),
+    bundle_id: row.bundle_id == null ? null : String(row.bundle_id),
+    resource_id: row.resource_id == null ? null : String(row.resource_id),
     amount_paid: Number(row.amount_paid ?? 0),
     payment_status: (row.payment_status as PaymentStatus) ?? "pending",
     payment_reference: row.payment_reference == null ? null : String(row.payment_reference),

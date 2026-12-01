@@ -1,3 +1,4 @@
+import { listStudentAssessmentDeadlines } from "@/lib/data/assessments-repo";
 import {
   isDbUnavailable,
   isMissingSchemaObject,
@@ -285,10 +286,11 @@ export async function sendLiveClassReminderNotifications(liveClassId: string): P
 
 /** Aggregates live classes, deadlines, announcements, and notifications for the Schedule page. */
 export async function getStudentSchedule(userId: string) {
-  const [classesRes, announcementsRes, notificationsRes] = await Promise.all([
+  const [classesRes, announcementsRes, notificationsRes, assessmentsDeadlinesRes] = await Promise.all([
     listStudentLiveClasses(userId),
     listStudentAnnouncements(40),
     listStudentNotifications(userId, 40),
+    listStudentAssessmentDeadlines(userId),
   ]);
 
   const events: ScheduleEvent[] = [];
@@ -318,6 +320,20 @@ export async function getStudentSchedule(userId: string) {
       startsAt: item.due_at ?? item.published_at,
       durationMinutes: null,
       href: item.href || (item.course_id ? `/dashboard/courses/${item.course_id}` : "/dashboard/schedule"),
+    });
+  }
+
+  for (const assessment of assessmentsDeadlinesRes.items) {
+    if (!assessment.due_at) continue;
+    events.push({
+      id: `assess-${assessment.id}`,
+      kind: "deadline",
+      title: `${assessment.type === "quiz" ? "Quiz Due" : "Assignment Due"}: ${assessment.title}`,
+      subtitle: `Passing score ${assessment.passing_score}/${assessment.max_score}`,
+      courseTitle: assessment.course_title,
+      startsAt: assessment.due_at,
+      durationMinutes: assessment.time_limit_minutes,
+      href: `/dashboard/assessments/${assessment.id}`,
     });
   }
 

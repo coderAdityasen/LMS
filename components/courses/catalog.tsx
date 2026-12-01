@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState, useEffect, useRef, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -11,12 +12,18 @@ import {
   X,
   RotateCcw,
   BookOpen,
+  FolderOpen,
+  Layers,
   Loader2,
+  PlayCircle,
+  Video,
 } from "lucide-react";
 import { CourseCard } from "@/components/courses/course-card";
 import { CourseCardSkeleton } from "@/components/courses/course-card-skeleton";
+import { Cover } from "@/components/courses/cover";
 import { CATEGORIES } from "@/lib/catalog";
-import type { CourseView, Level } from "@/lib/types";
+import type { BundleItem, CourseView, Level, ResourceItem } from "@/lib/types";
+import { formatPrice } from "@/lib/utils";
 
 const levels: Array<Level | "All"> = ["All", "Beginner", "Intermediate", "Advanced"];
 
@@ -70,16 +77,24 @@ function matches(course: CourseView, query: string) {
     .every((word) => haystack.includes(word));
 }
 
+type OfferingTab = "all" | "courses" | "bundles" | "resources";
+
 export function Catalog({
   courses,
+  bundles = [],
+  resources = [],
   initialQuery = "",
   initialCategory = "",
   initialPrice = "all",
+  initialTab = "all",
 }: {
   courses: CourseView[];
+  bundles?: BundleItem[];
+  resources?: ResourceItem[];
   initialQuery?: string;
   initialCategory?: string;
   initialPrice?: string;
+  initialTab?: string;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -87,6 +102,11 @@ export function Catalog({
   // URL search query synchronization with the navbar
   const urlQ = searchParams?.get("q") ?? initialQuery;
 
+  const [offeringTab, setOfferingTab] = useState<OfferingTab>(
+    initialTab === "bundles" || initialTab === "resources" || initialTab === "courses"
+      ? initialTab
+      : "all",
+  );
   const [query, setQuery] = useState(urlQ);
   const [category, setCategory] = useState(initialCategory);
   const [level, setLevel] = useState<Level | "All">("All");
@@ -239,6 +259,31 @@ export function Catalog({
     });
   }, [courses, query, category, level, partner, priceTier, sort]);
 
+  const filteredBundles = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return bundles;
+    return bundles.filter(
+      (b) =>
+        b.title.toLowerCase().includes(q) ||
+        (b.description ?? "").toLowerCase().includes(q) ||
+        b.courses.some((c) => c.title.toLowerCase().includes(q)),
+    );
+  }, [bundles, query]);
+
+  const filteredResources = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return resources.filter((r) => {
+      if (category && r.subject.toLowerCase() !== category.toLowerCase()) return false;
+      if (!q) return true;
+      return (
+        r.title.toLowerCase().includes(q) ||
+        r.subject.toLowerCase().includes(q) ||
+        r.course_title.toLowerCase().includes(q) ||
+        (r.description ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [resources, query, category]);
+
   const totalPages = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
   const startIndex = (currentPage - 1) * PAGE_SIZE;
   const paginatedResults = results.slice(startIndex, startIndex + PAGE_SIZE);
@@ -269,17 +314,159 @@ export function Catalog({
       {/* ========================================================================= */}
       {/* 2. COURSERA TITLE HEADING & LOADING STATUS                                 */}
       {/* ========================================================================= */}
-      <div className="pt-2 flex items-center justify-between">
+      <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-          {query ? `Results for “${query}”` : category ? `${category} Courses` : "All Courses"}
+          {query
+            ? `Results for “${query}”`
+            : offeringTab === "bundles"
+            ? "Bundled Packages"
+            : offeringTab === "resources"
+            ? "Study Resources & Materials"
+            : category
+            ? `${category} Courses`
+            : "Learning Marketplace"}
         </h1>
         {isLoading && (
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-brand animate-pulse">
             <Loader2 className="h-4 w-4 animate-spin" />
-            <span>Updating courses...</span>
+            <span>Updating offerings...</span>
           </div>
         )}
       </div>
+
+      {/* Marketplace Offering Tabs */}
+      <div className="flex flex-wrap items-center gap-2">
+        {(
+          [
+            {
+              key: "all" as const,
+              label: `All Offerings (${results.length + filteredBundles.length + filteredResources.length})`,
+            },
+            { key: "courses" as const, label: `Courses (${results.length})` },
+            { key: "bundles" as const, label: `Bundled Packages (${filteredBundles.length})` },
+            { key: "resources" as const, label: `Study Resources (${filteredResources.length})` },
+          ] as const
+        ).map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => setOfferingTab(item.key)}
+            className={`rounded-full px-4 py-1.5 text-xs font-bold transition shadow-2xs ${
+              offeringTab === item.key
+                ? "bg-brand text-white"
+                : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Bundled Packages Showcase */}
+      {(offeringTab === "all" || offeringTab === "bundles") &&
+      (filteredBundles.length > 0 || offeringTab === "bundles") ? (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-900">
+                <Layers className="h-5 w-5 text-brand" />
+                <span>Bundled Packages</span>
+              </h2>
+              <p className="text-xs text-slate-500">
+                Complete bundles combining multiple courses, live classes, recordings, and study materials.
+              </p>
+            </div>
+          </div>
+
+          {filteredBundles.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-8 text-center text-sm text-slate-500">
+              No bundled packages published yet. Check back soon or browse individual courses.
+            </div>
+          ) : (
+            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {filteredBundles.map((bundle) => {
+                const savings =
+                  bundle.compare_at_price && bundle.compare_at_price > bundle.price
+                    ? bundle.compare_at_price - bundle.price
+                    : 0;
+                return (
+                  <Link
+                    key={bundle.id}
+                    href={`/bundles/${encodeURIComponent(bundle.slug)}`}
+                    className="group flex flex-col justify-between overflow-hidden rounded-2xl border-2 border-purple-200/70 bg-white shadow-xs transition hover:border-brand hover:shadow-md"
+                  >
+                    <div>
+                      <div className="aspect-[16/9] overflow-hidden bg-slate-100 relative">
+                        <Cover
+                          src={bundle.thumbnail_url ?? bundle.courses[0]?.thumbnail_url ?? null}
+                          alt={bundle.title}
+                          category={bundle.courses[0]?.category ?? "General"}
+                        />
+                        {savings > 0 ? (
+                          <span className="absolute right-3 top-3 rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs">
+                            Save {formatPrice(savings)}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="p-5">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-brand">
+                          <span className="rounded-full bg-brand-soft px-2.5 py-0.5">
+                            {bundle.courses.length} Courses Included
+                          </span>
+                          {bundle.includes_live_classes ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">
+                              <Video className="h-3 w-3 text-brand" /> Live
+                            </span>
+                          ) : null}
+                          {bundle.includes_recordings ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">
+                              <PlayCircle className="h-3 w-3 text-brand" /> Recordings
+                            </span>
+                          ) : null}
+                          {bundle.includes_resources ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">
+                              <FolderOpen className="h-3 w-3 text-brand" /> Materials
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <h3 className="mt-2.5 text-base font-extrabold text-slate-900 group-hover:text-brand">
+                          {bundle.title}
+                        </h3>
+                        {bundle.description ? (
+                          <p className="mt-1 line-clamp-2 text-xs text-slate-500">
+                            {bundle.description}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3.5">
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-lg font-extrabold text-slate-900">
+                          {formatPrice(bundle.price)}
+                        </span>
+                        {bundle.compare_at_price && bundle.compare_at_price > bundle.price ? (
+                          <span className="text-xs text-slate-400 line-through">
+                            {formatPrice(bundle.compare_at_price)}
+                          </span>
+                        ) : null}
+                      </div>
+                      <span className="text-xs font-bold text-brand group-hover:translate-x-0.5 transition-transform">
+                        Explore Bundle &rarr;
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      ) : null}
+
+      {offeringTab === "all" || offeringTab === "courses" ? (
+        <>
 
       {/* ========================================================================= */}
       {/* 3. COURSERA HORIZONTAL FILTERS ROW                                        */}
@@ -677,6 +864,75 @@ export function Catalog({
           )}
         </>
       )}
+        </>
+      ) : null}
+
+      {/* Marketplace Study Resources Showcase */}
+      {(offeringTab === "all" || offeringTab === "resources") &&
+      (filteredResources.length > 0 || offeringTab === "resources") ? (
+        <section className="space-y-4 pt-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-900">
+              <FolderOpen className="h-5 w-5 text-brand" />
+              <span>Study Resources &amp; Reference Materials</span>
+            </h2>
+            <p className="text-xs text-slate-500">
+              Subject notes, practice sheets, e-books, and exam prep PDFs.
+            </p>
+          </div>
+
+          {filteredResources.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-8 text-center text-sm text-slate-500">
+              No public study resources match your search yet.
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {filteredResources.map((res) => {
+                const href =
+                  res.is_free || res.price <= 0
+                    ? "/dashboard/resources"
+                    : `/resources/${res.id}/checkout`;
+                return (
+                  <Link
+                    key={res.id}
+                    href={href}
+                    className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-brand"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                          {res.subject} · {res.resource_type.replace("_", " ")}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                            res.is_free || res.price <= 0
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-brand-soft text-brand"
+                          }`}
+                        >
+                          {res.is_free || res.price <= 0 ? "Free" : formatPrice(res.price)}
+                        </span>
+                      </div>
+                      <h3 className="mt-3 text-sm font-bold text-slate-900">{res.title}</h3>
+                      {res.description ? (
+                        <p className="mt-1 line-clamp-2 text-xs text-slate-500">
+                          {res.description}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <p className="mt-4 border-t border-slate-100 pt-3 text-xs font-bold text-brand">
+                      {res.is_free || res.price <= 0
+                        ? "Open in Resource Library →"
+                        : "Unlock Resource →"}
+                    </p>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      ) : null}
     </div>
   );
 }

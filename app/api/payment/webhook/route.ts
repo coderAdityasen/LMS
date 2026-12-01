@@ -23,7 +23,10 @@ export async function POST(request: Request) {
   try {
     const id = await recordPayment({
       user_id: parsed.data.user_id,
+      item_type: parsed.data.item_type,
       course_id: parsed.data.course_id,
+      bundle_id: parsed.data.bundle_id,
+      resource_id: parsed.data.resource_id,
       amount_paid: parsed.data.amount,
       payment_status: parsed.data.status,
       payment_reference: parsed.data.payment_reference,

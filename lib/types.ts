@@ -5,6 +5,10 @@ export type LessonType = "pdf" | "video" | "hybrid";
 export type CompletionMode = "manual" | "assessment";
 export type LessonProgressStatus = "in_progress" | "completed";
 export type ResourceType = "notes" | "pdf" | "ebook" | "practice_sheet";
+export type AssessmentType = "quiz" | "assignment";
+export type QuestionType = "mcq" | "multi_select" | "short_answer";
+export type SubmissionStatus = "submitted" | "graded" | "passed" | "failed";
+export type PurchaseItemType = "course" | "bundle" | "resource";
 
 export type CourseMetadata = {
   subtitle: string;
@@ -71,7 +75,10 @@ export type LessonProgressRecord = {
 export type Purchase = {
   id: string;
   user_id: string;
-  course_id: string;
+  item_type?: PurchaseItemType;
+  course_id: string | null;
+  bundle_id?: string | null;
+  resource_id?: string | null;
   amount_paid: number;
   payment_status: PaymentStatus;
   payment_reference: string | null;
@@ -95,7 +102,10 @@ export type StudentUser = SessionUser & {
 export type SubscriptionItem = {
   id: string;
   user_id: string;
-  course_id: string;
+  item_type?: PurchaseItemType;
+  course_id: string | null;
+  bundle_id?: string | null;
+  resource_id?: string | null;
   student_name: string;
   student_email: string;
   course_title: string;
@@ -248,6 +258,146 @@ export type ResourceItem = {
   can_download?: boolean;
 };
 
+export type AssessmentQuestionPublic = {
+  id: string;
+  assessment_id: string;
+  prompt: string;
+  question_type: QuestionType;
+  options: string[];
+  points: number;
+  sort_order: number;
+  created_at: string;
+};
+
+export type AssessmentQuestionAdmin = AssessmentQuestionPublic & {
+  correct_answer: string | string[];
+};
+
+export type QuestionBreakdownItem = {
+  question_id: string;
+  awarded_points: number;
+  max_points: number;
+  is_correct: boolean | null;
+};
+
+export type AssessmentItem = {
+  id: string;
+  course_id: string;
+  course_title: string;
+  lesson_id: string | null;
+  lesson_title: string | null;
+  title: string;
+  type: AssessmentType;
+  instructions: string | null;
+  due_at: string | null;
+  max_score: number;
+  passing_score: number;
+  time_limit_minutes: number | null;
+  is_published: boolean;
+  created_at: string;
+  question_count?: number;
+  submission_count?: number;
+  pending_count?: number;
+};
+
+export type AssessmentSubmissionItem = {
+  id: string;
+  assessment_id: string;
+  user_id: string;
+  student_name?: string;
+  student_email?: string;
+  attempt_number: number;
+  answers: Record<string, string | string[]> | null;
+  grading_breakdown: QuestionBreakdownItem[] | null;
+  file_path: string | null;
+  file_name: string | null;
+  file_size_bytes: number | null;
+  submission_text: string | null;
+  score: number | null;
+  max_score_snapshot: number | null;
+  status: SubmissionStatus;
+  feedback: string | null;
+  graded_by: string | null;
+  submitted_at: string;
+  graded_at: string | null;
+};
+
+export type StudentAssessmentSummaryItem = AssessmentItem & {
+  attempts_count: number;
+  best_score: number | null;
+  has_passed: boolean;
+  latest_submission: AssessmentSubmissionItem | null;
+};
+
+export type BundleCourseSummary = {
+  id: string;
+  title: string;
+  thumbnail_url: string | null;
+  price: number;
+  category: string;
+  partner: string;
+  duration_label: string;
+  level: Level;
+};
+
+export type BundleItem = {
+  id: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  thumbnail_url: string | null;
+  price: number;
+  compare_at_price: number | null;
+  includes_live_classes: boolean;
+  includes_recordings: boolean;
+  includes_resources: boolean;
+  is_published: boolean;
+  created_at: string;
+  courses: BundleCourseSummary[];
+};
+
+export type CertificateCompletionMeta = {
+  student_name: string;
+  course_title: string;
+  partner: string;
+  instructor_name: string;
+  lessons_completed: number;
+  total_lessons: number;
+  assessments_passed: number;
+  total_assessments: number;
+};
+
+export type CertificateItem = {
+  id: string;
+  user_id: string;
+  course_id: string;
+  certificate_code: string;
+  issued_at: string;
+  completion_meta: CertificateCompletionMeta;
+};
+
+export type CourseCertificateProgress = {
+  course_id: string;
+  course_title: string;
+  partner: string;
+  thumbnail_url: string | null;
+  completed_lessons: number;
+  total_lessons: number;
+  passed_assessments: number;
+  total_assessments: number;
+  is_eligible: boolean;
+  certificate: CertificateItem | null;
+};
+
+export type AchievementItem = {
+  badge_key: string;
+  title: string;
+  description: string;
+  earned: boolean;
+  earned_at: string | null;
+  progress_label: string;
+};
+
 export type DashboardOverview = {
   summary: {
     enrolledCourses: number;
@@ -265,6 +415,8 @@ export type DashboardOverview = {
   progressSynced: boolean;
   phase2Synced: boolean;
   resourcesSynced: boolean;
+  assessmentsSynced: boolean;
+  phase5Synced: boolean;
 };
 
 export type AdminStats = {
@@ -287,7 +439,7 @@ export type UserDetail = {
   profile: SessionUser & { created_at: string };
   purchases: {
     id: string;
-    course_id: string;
+    course_id: string | null;
     course_title: string;
     amount: number;
     status: PaymentStatus;

@@ -1,7 +1,11 @@
 import { notFound, redirect } from "next/navigation";
 import { PdfViewer } from "@/components/pdf/pdf-viewer";
 import { getCurrentUser, requireUser } from "@/lib/auth/current-user";
-import { getLessonForViewer, getUserLessonProgress } from "@/lib/data/repository";
+import {
+  getLessonForViewer,
+  getUserLessonProgress,
+  listCourseAssessmentsForStudent,
+} from "@/lib/data/repository";
 
 export async function generateMetadata({ params }: { params: Promise<{ courseId: string; pdfId: string }> }) {
   const { courseId, pdfId } = await params;
@@ -14,9 +18,10 @@ export async function generateMetadata({ params }: { params: Promise<{ courseId:
 export default async function LessonPage({ params }: { params: Promise<{ courseId: string; pdfId: string }> }) {
   const { courseId, pdfId } = await params;
   const user = await requireUser();
-  const [result, progress] = await Promise.all([
+  const [result, progress, assessmentsRes] = await Promise.all([
     getLessonForViewer(courseId, pdfId, user),
     getUserLessonProgress(user.id, courseId),
+    listCourseAssessmentsForStudent(user.id, courseId, user.role === "admin"),
   ]);
 
   if (!result.ok && result.reason === "forbidden") redirect(`/courses/${courseId}`);
@@ -26,6 +31,7 @@ export default async function LessonPage({ params }: { params: Promise<{ courseI
     .filter((record) => record.status === "completed")
     .map((record) => record.lesson_id);
   const currentProgress = progress.records.find((record) => record.lesson_id === result.lesson.id);
+  const linked = assessmentsRes.items.find((item) => item.lesson_id === result.lesson.id) ?? null;
 
   return (
     <PdfViewer
@@ -37,6 +43,19 @@ export default async function LessonPage({ params }: { params: Promise<{ courseI
       initialCompletedIds={completedIds}
       progressSynced={progress.supported}
       initialPositionSeconds={currentProgress?.last_position_seconds ?? 0}
+      linkedAssessment={
+        linked
+          ? {
+              id: linked.id,
+              title: linked.title,
+              type: linked.type,
+              passingScore: linked.passing_score,
+              maxScore: linked.max_score,
+              hasPassed: linked.has_passed,
+              bestScore: linked.best_score,
+            }
+          : null
+      }
     />
   );
 }

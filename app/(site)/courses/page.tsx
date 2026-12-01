@@ -1,29 +1,40 @@
 import { Catalog } from "@/components/courses/catalog";
-import { listPublishedCourses } from "@/lib/data/repository";
+import {
+  listMarketplaceResources,
+  listPublishedBundles,
+  listPublishedCourses,
+} from "@/lib/data/repository";
 import { containerClass } from "@/lib/utils";
 
 export const metadata = {
-  title: "Courses | Eminence Career Solution",
+  title: "Marketplace | Eminence Career Solution",
   description:
-    "Explore instructor-led certification programs in Cloud Computing, Cybersecurity, DevOps, and Project Management.",
+    "Explore certification courses, complete bundled packages, and downloadable study resources.",
 };
 
 export default async function CoursesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string; price?: string }>;
+  searchParams: Promise<{ q?: string; category?: string; price?: string; tab?: string }>;
 }) {
   const params = await searchParams;
-  const courses = await listPublishedCourses();
+  const [courses, bundlesRes, resourcesRes] = await Promise.all([
+    listPublishedCourses(),
+    listPublishedBundles(),
+    listMarketplaceResources(),
+  ]);
 
   return (
     <div className="bg-white min-h-screen pb-20 pt-6">
       <div className={containerClass}>
         <Catalog
           courses={courses}
+          bundles={bundlesRes.items}
+          resources={resourcesRes.items}
           initialQuery={params.q ?? ""}
           initialCategory={params.category ?? ""}
           initialPrice={params.price ?? "all"}
+          initialTab={params.tab ?? "all"}
         />
       </div>
     </div>

@@ -1,3 +1,40 @@
+import {
+  addAssessmentQuestion,
+  createAssessment,
+  deleteAssessment,
+  deleteAssessmentQuestion,
+  getAdminAssessmentDetail,
+  getStudentAssessmentDetail,
+  getSubmissionDownloadUrl,
+  gradeAssessmentSubmission,
+  listAllAssessments,
+  listCourseAssessmentsForStudent,
+  listStudentAssessmentDeadlines,
+  listStudentAssessments,
+  storeSubmissionFile,
+  submitAssignmentWork,
+  submitQuizAttempt,
+  toggleAssessmentPublished,
+} from "@/lib/data/assessments-repo";
+import {
+  createBundle,
+  deleteBundle,
+  getBundleByIdOrSlug,
+  getPublishedResourceById,
+  hasCompletedBundlePurchase,
+  listAllBundles,
+  listMarketplaceResources,
+  listPublishedBundles,
+  listPurchasedResourceIds,
+  syncBundleEnrollments,
+  toggleBundlePublished,
+} from "@/lib/data/bundles-repo";
+import {
+  claimCourseCertificate,
+  getCertificateForDownload,
+  getStudentCertificatesAndAchievements,
+  verifyCertificateByCode,
+} from "@/lib/data/certificates-repo";
 import { localCourseById, localCourses, localPdfs } from "@/lib/data/local-catalog";
 import { isDbUnavailable, isMissingSchemaObject, mapCourse, mapPdf, raiseDb } from "@/lib/data/mappers";
 import {
@@ -48,6 +85,7 @@ import type {
   LearningItem,
   LessonLink,
   PaymentStatus,
+  PurchaseItemType,
   Role,
   SessionUser,
   StudentUser,
@@ -68,11 +106,13 @@ async function livePurchaseCounts(): Promise<Map<string, number>> {
   const { data, error } = await client
     .from("purchases")
     .select("course_id")
-    .eq("payment_status", "completed");
+    .eq("payment_status", "completed")
+    .not("course_id", "is", null);
 
   if (error) return new Map();
   const counts = new Map<string, number>();
   for (const row of data ?? []) {
+    if (!row.course_id) continue;
     const courseId = String(row.course_id);
     counts.set(courseId, (counts.get(courseId) ?? 0) + 1);
   }
@@ -149,26 +189,55 @@ export async function listSyllabus(courseId: string): Promise<LessonLink[]> {
     module_title: pdf.module_title,
     summary: pdf.summary,
     sort_order: pdf.sort_order,
+    lesson_type: pdf.lesson_type,
+    video_url: pdf.video_url,
+    duration_seconds: pdf.duration_seconds,
+    completion_mode: pdf.completion_mode,
+    passing_score: pdf.passing_score,
   }));
 }
 
 export {
+  addAssessmentQuestion,
+  claimCourseCertificate,
   createAnnouncement,
+  createAssessment,
+  createBundle,
   createLiveClass,
   createResource,
   deleteAnnouncement,
+  deleteAssessment,
+  deleteAssessmentQuestion,
+  deleteBundle,
   deleteLiveClass,
   deleteResource,
+  getAdminAssessmentDetail,
+  getBundleByIdOrSlug,
+  getCertificateForDownload,
+  getPublishedResourceById,
   getResourceDownloadUrl,
+  getStudentAssessmentDetail,
+  getStudentCertificatesAndAchievements,
   getStudentDashboardOverview,
   getStudentSchedule,
+  getSubmissionDownloadUrl,
   getUnreadNotificationCount,
   getUserLessonProgress,
+  gradeAssessmentSubmission,
+  hasCompletedBundlePurchase,
   hasEnrollmentOrPurchase,
   listAllAnnouncements,
+  listAllAssessments,
+  listAllBundles,
   listAllLiveClasses,
   listAllResources,
+  listCourseAssessmentsForStudent,
+  listMarketplaceResources,
+  listPublishedBundles,
+  listPurchasedResourceIds,
   listStudentAnnouncements,
+  listStudentAssessmentDeadlines,
+  listStudentAssessments,
   listStudentLiveClasses,
   listStudentNotifications,
   listStudentResources,
@@ -176,11 +245,18 @@ export {
   markNotificationRead,
   sendLiveClassReminderNotifications,
   storeResourceFile,
+  storeSubmissionFile,
+  submitAssignmentWork,
+  submitQuizAttempt,
+  syncBundleEnrollments,
   syncEnrollmentForPurchase,
+  toggleAssessmentPublished,
+  toggleBundlePublished,
   toggleClassReminder,
   toggleResourcePublished,
   updateLiveClassStatus,
   upsertLessonProgress,
+  verifyCertificateByCode,
 };
 
 export async function hasCompletedPurchase(userId: string, courseId: string): Promise<boolean> {
@@ -444,9 +520,58 @@ export async function readPdfResponse(pdfId: string, user: SessionUser) {
   return { bytes, filename: `${pdf.title}.pdf` };
 }
 
+async function resolveExtraTargetTitles(
+  client: ReturnType<typeof createAdminClient> | Awaited<ReturnType<typeof createClient>>,
+  rows: Array<Record<string, unknown>>,
+) {
+  if (!client) {
+    return {
+      bundleMap: new Map<string, { title: string; thumbnail_url: string | null }>(),
+      resourceTitleMap: new Map<string, string>(),
+    };
+  }
+  const bundleIds = Array.from(
+    new Set(rows.map((r) => (r.bundle_id ? String(r.bundle_id) : "")).filter(Boolean)),
+  );
+  const resourceIds = Array.from(
+    new Set(rows.map((r) => (r.resource_id ? String(r.resource_id) : "")).filter(Boolean)),
+  );
+
+  const [bundlesRes, resourcesRes] = await Promise.all([
+    bundleIds.length
+      ? client.from("bundles").select("id, title, thumbnail_url").in("id", bundleIds)
+      : Promise.resolve({ data: [], error: null }),
+    resourceIds.length
+      ? client.from("resources").select("id, title").in("id", resourceIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+
+  const bundleMap = new Map<string, { title: string; thumbnail_url: string | null }>();
+  if (!bundlesRes.error) {
+    for (const row of bundlesRes.data ?? []) {
+      bundleMap.set(String(row.id), {
+        title: String(row.title ?? "Bundle"),
+        thumbnail_url: row.thumbnail_url == null ? null : String(row.thumbnail_url),
+      });
+    }
+  }
+
+  const resourceTitleMap = new Map<string, string>();
+  if (!resourcesRes.error) {
+    for (const row of resourcesRes.data ?? []) {
+      resourceTitleMap.set(String(row.id), String(row.title ?? "Resource"));
+    }
+  }
+
+  return { bundleMap, resourceTitleMap };
+}
+
 export async function recordPayment(input: {
   user_id: string;
-  course_id: string;
+  item_type?: PurchaseItemType;
+  course_id?: string | null;
+  bundle_id?: string | null;
+  resource_id?: string | null;
   amount_paid: number;
   payment_status: PaymentStatus;
   payment_reference: string;
@@ -454,14 +579,52 @@ export async function recordPayment(input: {
   const admin = createAdminClient();
   if (!admin) throw new Error("SUPABASE_SERVICE_ROLE_KEY is required to record purchases.");
   const now = new Date().toISOString();
+  const itemType: PurchaseItemType = input.item_type ?? "course";
+
+  const targetCol =
+    itemType === "bundle" ? "bundle_id" : itemType === "resource" ? "resource_id" : "course_id";
+  const targetId =
+    itemType === "bundle"
+      ? input.bundle_id ?? ""
+      : itemType === "resource"
+      ? input.resource_id ?? ""
+      : input.course_id ?? "";
+
+  if (!targetId) {
+    throw new Error(`Missing ${targetCol} for payment.`);
+  }
 
   const { data: existing, error: readError } = await admin
     .from("purchases")
     .select("id")
     .eq("user_id", input.user_id)
-    .eq("course_id", input.course_id)
+    .eq(targetCol, targetId)
     .maybeSingle();
+
+  if (isMissingSchemaObject(readError) && itemType !== "course") {
+    throw new Error(
+      "Marketplace checkout requires supabase/migrations/006_certificates_marketplace.sql in Supabase SQL editor.",
+    );
+  }
   raiseDb(readError);
+
+  const syncAccess = async (purchaseId: string) => {
+    if (itemType === "course") {
+      await syncEnrollmentForPurchase({
+        userId: input.user_id,
+        courseId: targetId,
+        purchaseId,
+        status: input.payment_status,
+      });
+    } else if (itemType === "bundle") {
+      await syncBundleEnrollments({
+        userId: input.user_id,
+        bundleId: targetId,
+        purchaseId,
+        status: input.payment_status,
+      });
+    }
+  };
 
   if (existing) {
     const { error } = await admin
@@ -473,24 +636,36 @@ export async function recordPayment(input: {
       })
       .eq("id", existing.id);
     raiseDb(error);
-    await syncEnrollmentForPurchase({
-      userId: input.user_id,
-      courseId: input.course_id,
-      purchaseId: String(existing.id),
-      status: input.payment_status,
-    });
+    await syncAccess(String(existing.id));
     return String(existing.id);
   }
 
   const id = crypto.randomUUID();
-  const { error } = await admin.from("purchases").insert({ id, ...input, purchased_at: now });
+  const baseFields = {
+    id,
+    user_id: input.user_id,
+    amount_paid: input.amount_paid,
+    payment_status: input.payment_status,
+    payment_reference: input.payment_reference,
+    purchased_at: now,
+  };
+  const { error } =
+    itemType === "course"
+      ? await admin.from("purchases").insert({ ...baseFields, course_id: targetId })
+      : itemType === "bundle"
+      ? await admin
+          .from("purchases")
+          .insert({ ...baseFields, item_type: "bundle", bundle_id: targetId })
+      : await admin
+          .from("purchases")
+          .insert({ ...baseFields, item_type: "resource", resource_id: targetId });
+  if (isMissingSchemaObject(error) && itemType !== "course") {
+    throw new Error(
+      "Marketplace checkout requires supabase/migrations/006_certificates_marketplace.sql in Supabase SQL editor.",
+    );
+  }
   raiseDb(error);
-  await syncEnrollmentForPurchase({
-    userId: input.user_id,
-    courseId: input.course_id,
-    purchaseId: id,
-    status: input.payment_status,
-  });
+  await syncAccess(id);
 
   return id;
 }
@@ -547,14 +722,26 @@ export async function getUserDetail(userId: string): Promise<UserDetail | null> 
     .order("purchased_at", { ascending: false });
   raiseDb(error);
 
+  const rows = (data ?? []) as Array<
+    Record<string, unknown> & { courses?: { title?: string } | null }
+  >;
+  const { bundleMap, resourceTitleMap } = await resolveExtraTargetTitles(supabase, rows);
+
   return {
     profile,
-    purchases: (data ?? []).map((row) => {
-      const record = row as Record<string, unknown> & { courses?: { title?: string } | null };
+    purchases: rows.map((record) => {
+      const bundleId = record.bundle_id ? String(record.bundle_id) : null;
+      const resourceId = record.resource_id ? String(record.resource_id) : null;
+      const title =
+        record.courses?.title ??
+        (bundleId ? `Bundle: ${bundleMap.get(bundleId)?.title ?? "Package"}` : null) ??
+        (resourceId ? `Resource: ${resourceTitleMap.get(resourceId) ?? "Material"}` : null) ??
+        "Course";
+
       return {
         id: String(record.id),
-        course_id: String(record.course_id),
-        course_title: record.courses?.title ?? "Course",
+        course_id: record.course_id ? String(record.course_id) : null,
+        course_title: title,
         amount: Number(record.amount_paid ?? 0),
         status: record.payment_status as PaymentStatus,
         purchased_at: String(record.purchased_at),
@@ -573,17 +760,6 @@ export async function updateUserProfile(userId: string, input: { full_name: stri
   raiseDb(error);
 }
 
-type PurchaseStatRow = {
-  id: string;
-  user_id: string;
-  course_id: string;
-  amount_paid: number;
-  payment_status: PaymentStatus;
-  purchased_at: string;
-  courses?: { title?: string } | { title?: string }[] | null;
-  profiles?: { full_name?: string } | { full_name?: string }[] | null;
-};
-
 export async function getAdminStats(): Promise<AdminStats> {
   const admin = createAdminClient();
   const supabase = admin ?? (await createClient());
@@ -593,7 +769,7 @@ export async function getAdminStats(): Promise<AdminStats> {
     supabase.from("courses").select("is_published"),
     supabase
       .from("purchases")
-      .select("id, user_id, course_id, amount_paid, payment_status, purchased_at, courses(title), profiles(full_name)")
+      .select("*, courses(title), profiles(full_name)")
       .order("purchased_at", { ascending: false })
       .limit(20),
   ]);
@@ -602,7 +778,21 @@ export async function getAdminStats(): Promise<AdminStats> {
   raiseDb(purchases.error);
 
   const courseRows = (courses.data ?? []) as { is_published: boolean }[];
-  const purchaseRows = (purchases.data ?? []) as unknown as PurchaseStatRow[];
+  const purchaseRows = (purchases.data ?? []) as Array<
+    Record<string, unknown> & {
+      id: string;
+      user_id: string;
+      course_id: string | null;
+      bundle_id?: string | null;
+      resource_id?: string | null;
+      amount_paid: number;
+      payment_status: PaymentStatus;
+      purchased_at: string;
+      courses?: { title?: string } | { title?: string }[] | null;
+      profiles?: { full_name?: string } | { full_name?: string }[] | null;
+    }
+  >;
+  const { bundleMap, resourceTitleMap } = await resolveExtraTargetTitles(supabase, purchaseRows);
   const completed = purchaseRows.filter((purchase) => purchase.payment_status === "completed");
 
   return {
@@ -614,10 +804,14 @@ export async function getAdminStats(): Promise<AdminStats> {
     recent: purchaseRows.slice(0, 6).map((purchase) => {
       const learner = Array.isArray(purchase.profiles) ? purchase.profiles[0]?.full_name : purchase.profiles?.full_name;
       const course = Array.isArray(purchase.courses) ? purchase.courses[0]?.title : purchase.courses?.title;
+      const bundleTitle = purchase.bundle_id ? bundleMap.get(String(purchase.bundle_id))?.title : undefined;
+      const resourceTitle = purchase.resource_id ? resourceTitleMap.get(String(purchase.resource_id)) : undefined;
       return {
         id: String(purchase.id),
         learner: learner || "Learner",
-        course: course || "Course",
+        course:
+          course ||
+          (bundleTitle ? `Bundle: ${bundleTitle}` : resourceTitle ? `Resource: ${resourceTitle}` : "Order"),
         amount: Number(purchase.amount_paid),
         status: purchase.payment_status,
         purchased_at: purchase.purchased_at,
@@ -667,19 +861,24 @@ export async function listAllSubscriptions(): Promise<SubscriptionItem[]> {
   const [{ data, error }, authList] = await Promise.all([
     supabase
       .from("purchases")
-      .select("id, user_id, course_id, amount_paid, payment_status, payment_reference, purchased_at, courses(id, title, thumbnail_url, price), profiles(id, full_name, role)")
+      .select("*, courses(id, title, thumbnail_url, price), profiles(id, full_name, role)")
       .order("purchased_at", { ascending: false }),
     admin ? admin.auth.admin.listUsers({ perPage: 500 }) : Promise.resolve({ data: { users: [] } }),
   ]);
   raiseDb(error);
 
   const emails = new Map((authList?.data?.users ?? []).map((u) => [u.id, u.email ?? ""]));
+  const rawRows = (data ?? []) as Array<Record<string, unknown>>;
+  const { bundleMap, resourceTitleMap } = await resolveExtraTargetTitles(supabase, rawRows);
 
-  return (data ?? []).map((row) => {
+  return rawRows.map((row) => {
     const record = row as unknown as {
       id: string;
       user_id: string;
-      course_id: string;
+      item_type?: PurchaseItemType;
+      course_id: string | null;
+      bundle_id?: string | null;
+      resource_id?: string | null;
       amount_paid: number;
       payment_status: PaymentStatus;
       payment_reference: string | null;
@@ -690,15 +889,22 @@ export async function listAllSubscriptions(): Promise<SubscriptionItem[]> {
 
     const course = Array.isArray(record.courses) ? record.courses[0] : record.courses;
     const profile = Array.isArray(record.profiles) ? record.profiles[0] : record.profiles;
+    const bundleInfo = record.bundle_id ? bundleMap.get(String(record.bundle_id)) : undefined;
+    const resourceTitle = record.resource_id ? resourceTitleMap.get(String(record.resource_id)) : undefined;
 
     return {
       id: String(record.id),
       user_id: String(record.user_id),
-      course_id: String(record.course_id),
+      item_type: record.item_type ?? (record.bundle_id ? "bundle" : record.resource_id ? "resource" : "course"),
+      course_id: record.course_id ? String(record.course_id) : null,
+      bundle_id: record.bundle_id ? String(record.bundle_id) : null,
+      resource_id: record.resource_id ? String(record.resource_id) : null,
       student_name: profile?.full_name || "Learner",
       student_email: emails.get(String(record.user_id)) || "",
-      course_title: course?.title || "Course",
-      course_thumbnail: course?.thumbnail_url || null,
+      course_title:
+        course?.title ||
+        (bundleInfo ? `Bundle: ${bundleInfo.title}` : resourceTitle ? `Resource: ${resourceTitle}` : "Order"),
+      course_thumbnail: course?.thumbnail_url || bundleInfo?.thumbnail_url || null,
       amount_paid: Number(record.amount_paid ?? 0),
       payment_status: record.payment_status,
       payment_reference: record.payment_reference,
@@ -714,16 +920,25 @@ export async function updateSubscriptionStatus(id: string, status: PaymentStatus
     .from("purchases")
     .update({ payment_status: status })
     .eq("id", id)
-    .select("id, user_id, course_id")
+    .select("*")
     .maybeSingle();
   raiseDb(error);
 
   if (data) {
-    await syncEnrollmentForPurchase({
-      userId: String(data.user_id),
-      courseId: String(data.course_id),
-      purchaseId: String(data.id),
-      status,
-    });
+    if (data.bundle_id) {
+      await syncBundleEnrollments({
+        userId: String(data.user_id),
+        bundleId: String(data.bundle_id),
+        purchaseId: String(data.id),
+        status,
+      });
+    } else if (data.course_id) {
+      await syncEnrollmentForPurchase({
+        userId: String(data.user_id),
+        courseId: String(data.course_id),
+        purchaseId: String(data.id),
+        status,
+      });
+    }
   }
 }
